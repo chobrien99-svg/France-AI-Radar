@@ -229,7 +229,7 @@ export default async function LandingPage() {
             <div>
               <p>
                 Our sample briefing is open to everyone, nothing blurred. After that: a free {FREE_TIER_LABEL} account opens more
-                sample briefings, an editor can walk you through the Radar in ten minutes, and teams can ask about Enterprise.
+                sample briefings, an editor can walk you through the Radar in twenty minutes, and teams can ask about Enterprise.
               </p>
               <div className="lp-ctas" style={{ justifyContent: "flex-start" }}>
                 <TrackLink href="/sample-brief" event="sample_briefing_clicked" location="home_cta" className="lp-btn pri">Read the sample briefing</TrackLink>

@@ -107,7 +107,7 @@ export default async function ProductPage() {
           <p className="r2-lede">{POSITIONING}</p>
           <div className="flex flex-wrap gap-2" style={{ paddingTop: 24 }}>
             <Link href="/sample-brief" className="r2-btn p">Read a complete sample briefing <Icon name="arrow" size={13} /></Link>
-            <Link href={bookingHref("how_it_works_hero")} className="r2-btn o" style={{ color: "#fff", borderColor: "rgba(255,255,255,.35)" }}>{WALKTHROUGH_LABEL}</Link>
+            <Link href={bookingHref("product_hero")} className="r2-btn o">{WALKTHROUGH_LABEL}</Link>
           </div>
         </div>
       </div>
@@ -187,7 +187,7 @@ export default async function ProductPage() {
             </>
           ) : (
             <p className="r2-note">
-              Our sample briefing is being prepared. In the meantime, <Link href={bookingHref("how_it_works_no_example")} className="r2-inline">book a walkthrough</Link> and
+              Our sample briefing is being prepared. In the meantime, <Link href={bookingHref("product_no_example")} className="r2-inline">book a walkthrough</Link> and
               we&apos;ll show you a full file live.
             </p>
           )}
@@ -274,10 +274,10 @@ export default async function ProductPage() {
         {/* ---------------- CTA ---------------- */}
         <div className="r2-upsell">
           <h5>See it on a real file</h5>
-          <p>Read our sample briefing in full with no account, or let an editor walk you through it in ten minutes.</p>
+          <p>Read our sample briefing in full with no account, or let an editor walk you through it in twenty minutes.</p>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <Link href="/sample-brief" className="r2-btn p">Read the sample briefing</Link>
-            <Link href={bookingHref("how_it_works_footer")} className="r2-btn o">{WALKTHROUGH_LABEL}</Link>
+            <Link href={bookingHref("product_footer")} className="r2-btn o">{WALKTHROUGH_LABEL}</Link>
             <Link href="/pricing" className="r2-btn o">See plans</Link>
           </div>
         </div>

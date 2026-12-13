@@ -1,4 +1,4 @@
-// "Book a 10-minute Radar walkthrough": hosts and their scheduling pages.
+// "Book a 20-minute Radar walkthrough": hosts and their scheduling pages.
 // Booking itself happens on an existing scheduling service (Calendly,
 // Cal.com, Google Calendar appointment pages…). Walkthroughs are with Chris:
 // set WALKTHROUGH_URL_CHRIS in Vercel. Without it, /walkthrough falls back to
@@ -24,7 +24,7 @@ export function bookingHref(from: string): string {
   return `/walkthrough?from=${encodeURIComponent(from)}`
 }
 
-export const WALKTHROUGH_LABEL = "Book a 10-minute Radar walkthrough"
+export const WALKTHROUGH_LABEL = "Book a 20-minute Radar walkthrough"
 
 /**
  * The address to show inside the page. Scheduling services allow their public

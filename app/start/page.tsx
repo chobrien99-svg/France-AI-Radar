@@ -46,7 +46,7 @@ export default async function StartPage() {
           <div className="r2-eyebrow"><span className="bk" />{paid ? "Start here" : `Your free ${FREE_TIER_LABEL} account`}</div>
           <h1 className="r2-h1">{first ? `Welcome, ${first}.` : "Welcome."}</h1>
           <p className="r2-lede">
-            Three ways to get value from the Radar in the next ten minutes: read a strong briefing, talk to the people who
+            Three ways to get value from the Radar today: read a strong briefing, talk to the people who
             write them, then choose how much of the Radar you need.
           </p>
         </div>
@@ -90,7 +90,7 @@ export default async function StartPage() {
         <section className="r2-sec">
           <div className="r2-sec-h">2 · {WALKTHROUGH_LABEL}</div>
           <p className="r2-note" style={{ marginTop: -8, marginBottom: 18 }}>
-            Ten minutes with Chris O’Brien: how to read a briefing, set alerts, and use the Radar alongside your other tools.
+            Twenty minutes with Chris O’Brien: how to read a briefing, set alerts, and use the Radar alongside your other tools.
           </p>
           {hosts.length > 0 ? (
             <BookingCalendar hosts={hosts} location="start" />

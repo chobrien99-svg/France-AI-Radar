@@ -61,7 +61,7 @@ export async function sendWelcomeEmailOnce(user: WelcomeUser) {
           lines: ["Real, editor-approved Radar files you can read in full: the signals, the founders, why each company matters, and what remains unverified."],
         },
         {
-          heading: "Book a 10-minute Radar walkthrough",
+          heading: "Book a 20-minute Radar walkthrough",
           url: `${SITE_URL}/walkthrough?from=welcome_email`,
           lines: ["Pick a slot with Chris O'Brien. We show you how to use the Radar, and we'd like to hear how it could fit the way you find companies."],
         },
