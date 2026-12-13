@@ -95,7 +95,7 @@ export default async function StartPage() {
           {hosts.length > 0 ? (
             <BookingCalendar hosts={hosts} location="start" />
           ) : (
-            <TrackLink href={bookingHref("start")} event="walkthrough_clicked" location="start" className="r2-btn p">Request a walkthrough</TrackLink>
+            <TrackLink href={bookingHref("start")} event="walkthrough_clicked" location="start" className="r2-btn p">Book a walkthrough</TrackLink>
           )}
         </section>
 
