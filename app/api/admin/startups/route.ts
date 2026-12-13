@@ -85,11 +85,20 @@ export async function POST(request: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
+  // Only one showcase brief: clear the flag elsewhere before setting it here.
+  if (fields.is_showcase === "true") {
+    await supabase.from("organization_profiles").update({ is_showcase: false }).eq("is_showcase", true).neq("organization_id", startup.id)
+  }
+
   // Upsert profile fields to organization_profiles
   const profileFields = {
     organization_id: startup.id,
     investor_brief: fields.investor_brief || null,
     analyst_note: fields.analyst_note || null,
+    known_facts: fields.known_facts || null,
+    open_questions: fields.open_questions || null,
+    first_call_questions: fields.first_call_questions || null,
+    is_showcase: fields.is_showcase === "true",
     product_description: fields.product_description || null,
     target_market: fields.target_market || null,
     competitive_landscape: fields.competitive_landscape || null,

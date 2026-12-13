@@ -9,7 +9,7 @@ type WelcomeUser = {
 }
 
 /**
- * Sends the "your account is ready, choose a plan" email once per account,
+ * Sends the "your account is ready" email (example brief, walkthrough, plans) once per account,
  * the first time a confirmed user signs in. Never throws: a failure here must
  * not break sign-in. Requires RESEND_API_KEY; WELCOME_EMAIL_FROM sets the sender.
  */
@@ -52,8 +52,21 @@ export async function sendWelcomeEmailOnce(user: WelcomeUser) {
       name: profile.full_name,
       paragraphs: [
         `Your AI Radar account for ${user.email} has been created.`,
-        "To access the database of French AI startups, investors and signals, choose a plan:",
+        "Before you choose a plan, two things you can do with a free account:",
       ],
+      sections: [
+        {
+          heading: "Read a complete example brief",
+          url: `${SITE_URL}/sample-brief`,
+          lines: ["A real, editor-reviewed Radar file, shown in full: the signals, the founders, why it matters, and what remains unverified."],
+        },
+        {
+          heading: "Book a 10-minute Radar walkthrough",
+          url: `${SITE_URL}/walkthrough?from=welcome_email`,
+          lines: ["Pick a slot with Chris or Helen. We show you how to use the Radar, and we'd like to hear how it could fit the way you find companies."],
+        },
+      ],
+      afterSections: ["When you're ready, a plan unlocks every brief, signal timeline and alert:"],
       button: { label: "Choose a plan", url: `${SITE_URL}/pricing` },
       note: "If you didn't create this account, you can ignore this email.",
     })

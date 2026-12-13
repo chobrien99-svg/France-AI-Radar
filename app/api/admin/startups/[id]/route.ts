@@ -98,9 +98,13 @@ export async function PATCH(
   // Upsert profile fields to organization_profiles (independent of org update).
   // Only fields present in the request are written, so a field the form does
   // not send is left as it is instead of being cleared.
-  const allProfileFields: Record<string, string | null> = {
+  const allProfileFields: Record<string, string | boolean | null> = {
     investor_brief: fields.investor_brief || null,
     analyst_note: fields.analyst_note || null,
+    known_facts: fields.known_facts || null,
+    open_questions: fields.open_questions || null,
+    first_call_questions: fields.first_call_questions || null,
+    is_showcase: fields.is_showcase === "true",
     product_description: fields.product_description || null,
     target_market: fields.target_market || null,
     competitive_landscape: fields.competitive_landscape || null,
@@ -115,6 +119,11 @@ export async function PATCH(
     est_next_raise: fields.est_next_raise || null,
     entity_complexity: fields.entity_complexity || null,
   }
+  // Only one showcase brief: clear the flag elsewhere before setting it here.
+  if (fields.is_showcase === "true") {
+    await supabase.from("organization_profiles").update({ is_showcase: false }).eq("is_showcase", true).neq("organization_id", id)
+  }
+
   const profileFields = {
     organization_id: id,
     ...Object.fromEntries(Object.entries(allProfileFields).filter(([key]) => key in fields)),

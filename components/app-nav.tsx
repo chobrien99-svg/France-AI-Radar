@@ -11,7 +11,7 @@ const TIER_LABEL: Record<string, string> = {
 export async function AppNav({
   activePage,
 }: {
-  activePage?: "home" | "database" | "pricing" | "account"
+  activePage?: "home" | "how" | "database" | "pricing" | "account"
 }) {
   const supabase = await createClient()
   const {
@@ -64,6 +64,9 @@ export async function AppNav({
           <Link href="/" className={navLink("home")}>
             Home
           </Link>
+          <Link href="/how-it-works" className={navLink("how")}>
+            How it works
+          </Link>
           <Link href="/database" className={navLink("database")}>
             Database
           </Link>
@@ -105,10 +108,10 @@ export async function AppNav({
                 Log in
               </Link>
               <Link
-                href="/pricing"
+                href="/auth/signup"
                 className="rounded-[5px] bg-primary px-3 py-1.5 text-[13px] font-semibold text-white transition-colors duration-200 hover:bg-primary-container"
               >
-                Get Access
+                Free account
               </Link>
             </>
           )}

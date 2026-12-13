@@ -13,6 +13,7 @@ import { ProfileEditor } from "@/components/account/profile-editor"
 import { ChangePassword } from "@/components/account/change-password"
 import { WatchlistView } from "@/components/account/watchlist-view"
 import { hasActiveAccess, isTrialActive } from "@/lib/subscription"
+import { WALKTHROUGH_LABEL, bookingHref } from "@/lib/walkthrough"
 
 const TIER_LABEL: Record<string, string> = {
   explorer: "Explorer",
@@ -121,6 +122,20 @@ export default async function AccountPage() {
           {profile.full_name && (
             <p className="mt-1 text-[13px] text-muted-foreground">{profile.email}</p>
           )}
+        </div>
+
+        {/* Walkthrough: open to every account, with or without a plan */}
+        <div className="mb-8 flex flex-col gap-3 border-l-2 border-l-clay bg-card px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[13px] font-semibold text-foreground">{WALKTHROUGH_LABEL}</p>
+            <p className="text-[12px] text-muted-foreground">
+              Pick a slot with Chris or Helen: how to read a brief, set alerts and use the Radar alongside your other tools.{" "}
+              <Link href="/sample-brief" className="text-primary hover:underline">Read the example brief</Link>
+            </p>
+          </div>
+          <Button size="sm" asChild>
+            <Link href={bookingHref("account")}>Book a walkthrough</Link>
+          </Button>
         </div>
 
         {/* Admin shortcut — only visible to admins */}

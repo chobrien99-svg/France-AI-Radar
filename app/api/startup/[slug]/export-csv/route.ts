@@ -175,6 +175,9 @@ export async function GET(
     const profileRows = [
       ["Investor Brief", profileData.investor_brief ?? ""],
       ["Analyst Note", profileData.analyst_note ?? ""],
+      ["What We Know", profileData.known_facts ?? ""],
+      ["What Remains Unverified", profileData.open_questions ?? ""],
+      ["Questions for a First Call", profileData.first_call_questions ?? ""],
       ["Product Description", profileData.product_description ?? ""],
       ["Target Market", profileData.target_market ?? ""],
       ["Competitive Landscape", profileData.competitive_landscape ?? ""],

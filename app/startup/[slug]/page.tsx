@@ -19,6 +19,10 @@ import { loadTechnicalProfile, type TechnicalProfile, type TermLink } from "@/li
 import { CLAIMS, FACETS, MATURITIES, POSITIONINGS, PRODUCT_ROLES, familyLabel, labelFor } from "@/lib/taxonomy"
 import { AnalyticsPageTrack } from "@/components/analytics-page-track"
 import { AnalyticsIdentifier } from "@/components/analytics-identifier"
+import { StrengthMeter } from "@/components/radar/strength-meter"
+import { FirstCallSection } from "@/components/radar/first-call"
+import { READINESS, readinessFor, signalRelevance } from "@/lib/signal-strength"
+import { bookingHref } from "@/lib/walkthrough"
 import type { Venture, Profile } from "@/lib/types"
 
 // ------------------------------------------------------------------
@@ -75,8 +79,8 @@ export default async function StartupProfilePage({
   const isAdmin = !!(profile as Record<string, unknown> | null)?.is_admin
   const hasActiveSub = hasActiveAccess(profile)
   const tier = hasActiveSub ? (profile?.subscription_tier ?? "explorer") : "none"
-  const canFull = hasActiveSub && canAccessFullProfile(tier)
-  const canPremium = isAdmin || canAccessPremiumFields(tier)
+  let canFull = hasActiveSub && canAccessFullProfile(tier)
+  let canPremium = isAdmin || canAccessPremiumFields(tier)
   const canSave = canSaveAndList(tier)
   const canAlert = canSetAlerts(tier)
 
@@ -107,12 +111,29 @@ export default async function StartupProfilePage({
   const onRadar = await isRadarOrg(svcForRead, venture.id)
   if (!onRadar && !isAdmin) notFound()
 
+  // The showcase brief: one editor-chosen, published profile that every
+  // signed-in account can read in full before choosing a plan.
+  const { data: showcaseRow } = await svcForRead
+    .from("organization_profiles")
+    .select("is_showcase")
+    .eq("organization_id", venture.id)
+    .maybeSingle()
+  const isShowcase = !!showcaseRow?.is_showcase && (venture as unknown as { status?: string }).status === "active" && onRadar
+  const showcaseUnlocked = isShowcase && !!user
+  if (showcaseUnlocked) {
+    canFull = true
+    canPremium = true
+  }
+
   // Profile view tracking for Explorer tier
   const viewLimit = getProfileViewLimit(tier)
   let profileViewsUsed = 0
   let hasViewAccess = canFull
 
-  if (user && viewLimit !== null && viewLimit > 0) {
+  if (showcaseUnlocked) {
+    // The showcase never counts against a monthly view limit.
+    hasViewAccess = true
+  } else if (user && viewLimit !== null && viewLimit > 0) {
     const { data: viewCount } = await supabase
       .rpc("record_profile_view", {
         p_user_id: user.id,
@@ -265,8 +286,9 @@ export default async function StartupProfilePage({
   const lastSignal = signals[0]?.signal_date ?? venture.last_signal_date
   const blurPremium = !canFull || !canPremium
   // Founder names: any member with an active plan (as in the Database); blurred for everyone else.
-  const blurNames = !(isAdmin || hasActiveSub)
+  const blurNames = !(isAdmin || hasActiveSub || showcaseUnlocked)
   const limitHit = canFull && !hasViewAccess
+  const readiness = READINESS[readinessFor({ signals, hasBrief: !!profileData?.investor_brief })]
   const bodyProps = { venture, signals, founders, programs, investors, profileData, tech, blurPremium, blurNames, isAuthenticated: !!user }
 
   return (
@@ -290,6 +312,9 @@ export default async function StartupProfilePage({
           <strong>Not on the Radar.</strong> This is a Navigator record: only admins can see this page.{" "}
           <Link href="/admin/startups/import" className="r2-inline">Bring it onto the Radar with a Claude draft</Link>
         </div>
+      )}
+      {isShowcase && !hasActiveSub && !isAdmin && (
+        <ShowcaseBanner signedIn={!!user} slug={venture.slug} />
       )}
       {/* ---------------- Header band ---------------- */}
       <div className="r2-hero">
@@ -325,6 +350,10 @@ export default async function StartupProfilePage({
             <div className="r2-stat"><b>{formatDate(venture.founded_date, { month: "short", year: "numeric" })}</b><span>Founded</span></div>
             <div className="r2-stat"><b>{signals.length || venture.signal_count}</b><span>Signals</span></div>
             <div className="r2-stat"><b>{relativeDate(lastSignal)}</b><span>Last signal</span></div>
+            <div className="r2-stat" title={`${readiness.meaning} ${readiness.action}`}>
+              <b>{readiness.label}</b>
+              <span><Link href="/how-it-works#readiness" style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 2 }}>Readiness</Link></span>
+            </div>
             {profileData?.est_next_raise && (
               <div className="r2-stat"><b><BlurredText blur={blurPremium}>{profileData.est_next_raise}</BlurredText></b><span>Est. next raise</span></div>
             )}
@@ -352,6 +381,23 @@ export default async function StartupProfilePage({
           )}
         </aside>
       </div>
+
+      {showcaseUnlocked && !hasActiveSub && !isAdmin && (
+        <div className="page-container" style={{ paddingBottom: 56 }}>
+          <div className="r2-upsell" style={{ marginTop: 0 }}>
+            <h5>That was a complete Radar brief</h5>
+            <p>
+              Every company on the Radar follows the same method. How much a brief contains depends on what can be
+              verified: some files are early traces, others are ready for a first call. Questions about whether it fits
+              your workflow? Talk to us for ten minutes, or choose a plan.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Link href={bookingHref("showcase_end")} className="r2-btn p">Book a 10-minute Radar walkthrough</Link>
+              <Link href="/pricing" className="r2-btn o">Choose a plan</Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       {related.length > 0 && (
         <div className="page-container r2-more">
@@ -387,6 +433,37 @@ export default async function StartupProfilePage({
         </div>
       )}
     </main>
+  )
+}
+
+// ------------------------------------------------------------------
+// Showcase banner: explains the open example and what comes next
+// ------------------------------------------------------------------
+
+function ShowcaseBanner({ signedIn, slug }: { signedIn: boolean; slug: string }) {
+  return (
+    <div className="r2-sample-bar">
+      <div className="page-container" style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px", alignItems: "center", justifyContent: "space-between" }}>
+        {signedIn ? (
+          <span>
+            <strong>Example brief, open to every account.</strong> This is a real, editor-reviewed Radar file shown in
+            full. Briefs vary in depth with what can be verified.
+          </span>
+        ) : (
+          <span>
+            <strong>This is our example brief.</strong> Create a free account to read it in full, no plan or card needed.
+          </span>
+        )}
+        <span style={{ display: "flex", gap: 14 }}>
+          {signedIn ? (
+            <Link href={bookingHref("showcase_banner")}>Book a 10-minute walkthrough</Link>
+          ) : (
+            <Link href={`/auth/signup?next=${encodeURIComponent(`/startup/${slug}`)}`}>Create a free account</Link>
+          )}
+          <Link href="/how-it-works">How a brief is made</Link>
+        </span>
+      </div>
+    </div>
   )
 }
 
@@ -551,10 +628,14 @@ function MainColumn({ signals, profileData, tech, blurPremium, isAuthenticated }
               return (
                 <div key={g.id} className="r2-tl-row">
                   <div className="dt">{formatDate(g.signal_date)}</div>
-                  <div className="r2-cat" style={{ color: signalColor(g.signal_type) }}>{signalLabel(g.signal_type)}</div>
+                  <div>
+                    <div className="r2-cat" style={{ color: signalColor(g.signal_type) }}>{signalLabel(g.signal_type)}</div>
+                    <StrengthMeter strength={g.strength} />
+                  </div>
                   <div>
                     <h4>{g.title}</h4>
                     {g.description && <p>{g.description}</p>}
+                    {signalRelevance(g.signal_type) && <p className="r2-rel">{signalRelevance(g.signal_type)}</p>}
                     {safeUrl(g.source_url) ? (
                       <a className="r2-src" href={safeUrl(g.source_url)!} target="_blank" rel="noopener noreferrer">
                         Source: {sourceLabel(g, safeUrl(g.source_url)!)} <Icon name="external" size={11} />
@@ -571,13 +652,20 @@ function MainColumn({ signals, profileData, tech, blurPremium, isAuthenticated }
                 <h5>
                   {signals.length - FREE_SIGNALS}{FREE_SIGNALS > 0 ? " more" : ""} signal{signals.length - FREE_SIGNALS !== 1 ? "s" : ""} on file
                 </h5>
-                <p>Full timelines are part of the Professional plan.</p>
+                <p>Full timelines are part of the Professional plan. <Link href="/sample-brief">See an unlocked example</Link>.</p>
                 <Link href="/pricing" className="r2-btn p">See plans</Link>
               </div>
             )}
           </div>
         </section>
       )}
+
+      <FirstCallSection
+        knownFacts={profileData?.known_facts}
+        openQuestions={profileData?.open_questions}
+        firstCallQuestions={profileData?.first_call_questions}
+        blur={blurPremium}
+      />
 
       <TechnicalSection tech={tech} profileData={profileData} blurPremium={blurPremium} />
 
@@ -621,7 +709,10 @@ function MainColumn({ signals, profileData, tech, blurPremium, isAuthenticated }
           ) : (
             <>
               <h5>Get the full picture on this startup</h5>
-              <p>Sign up for AI Radar to access investor briefs, signal timelines, founder intelligence, funding data, and more.</p>
+              <p>
+                Sign up for AI Radar to access investor briefs, signal timelines, first-call preparation, founder
+                intelligence and funding data. <Link href="/sample-brief" className="r2-inline">Read a complete example brief first →</Link>
+              </p>
               <div className="flex items-center justify-center gap-2">
                 <Link href="/pricing" className="r2-btn p">View plans</Link>
                 <Link href="/auth/signup" className="r2-btn o">Create account</Link>

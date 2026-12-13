@@ -44,6 +44,12 @@ export type StartupFormValues = {
   description: string
   investor_brief: string
   analyst_note: string
+  // First-call preparation
+  known_facts: string
+  open_questions: string
+  first_call_questions: string
+  /** "true" when this is the showcase brief */
+  is_showcase: string
   // Product
   product_description: string
   target_market: string
@@ -72,6 +78,7 @@ const DEFAULTS: StartupFormValues = {
   status: "draft",
   website: "", linkedin_url: "", email: "", phone: "",
   description: "", investor_brief: "", analyst_note: "",
+  known_facts: "", open_questions: "", first_call_questions: "", is_showcase: "",
   product_description: "", target_market: "", competitive_landscape: "",
   technical_thesis: "",
   ai_product_role: "", technology_positioning: "", technology_maturity: "", technology_differentiation: "",
@@ -322,6 +329,21 @@ export function StartupForm({ initialValues, initialTags = [], startupId, initia
         </Field>
       </div>
 
+      {/* ── Showcase ── */}
+      <label className="flex items-start gap-2.5 border-l-2 border-l-primary bg-accent px-4 py-3 text-[13px]">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={form.is_showcase === "true"}
+          onChange={(e) => set("is_showcase", e.target.checked ? "true" : "")}
+        />
+        <span>
+          <strong>Showcase brief.</strong> Every signed-in account can read this profile in full, without a plan, and
+          &ldquo;Sample brief&rdquo; links point here. Choose a real, fully reviewed file that represents a typical brief, not
+          the richest one. Only one startup can be the showcase: ticking this removes it from the current one.
+        </span>
+      </label>
+
       {/* ── Narrative ── */}
       <SectionTitle>Narrative</SectionTitle>
       <Field label="Description (public)">
@@ -337,6 +359,18 @@ export function StartupForm({ initialValues, initialTags = [], startupId, initia
       </Field>
       <Field label="Why this matters (analyst note)">
         <Textarea className="min-h-[70px] text-[13px]" value={form.analyst_note} onChange={(e) => set("analyst_note", e.target.value)} placeholder="One or two sentences shown under the investor brief." />
+      </Field>
+
+      {/* ── First-call preparation ── */}
+      <SectionTitle>First-call preparation</SectionTitle>
+      <Field label="What we know (verified)">
+        <Textarea className="min-h-[90px] text-[13px]" value={form.known_facts} onChange={(e) => set("known_facts", e.target.value)} placeholder="One fact per line, each one checked against a source (register, filing, the company)." />
+      </Field>
+      <Field label="What remains unverified">
+        <Textarea className="min-h-[90px] text-[13px]" value={form.open_questions} onChange={(e) => set("open_questions", e.target.value)} placeholder="One per line: claims we could not confirm, gaps in the record." />
+      </Field>
+      <Field label="Questions for a first call">
+        <Textarea className="min-h-[90px] text-[13px]" value={form.first_call_questions} onChange={(e) => set("first_call_questions", e.target.value)} placeholder="One per line. Optionally add why after ' | ', e.g. Who led the capital increase? | The filing names no investor." />
       </Field>
 
       {/* ── Product ── */}
