@@ -65,7 +65,7 @@ export default async function PricingPage() {
           <div>
             <p className="font-serif text-[15px] font-semibold text-foreground">{FREE_TIER_LABEL} · Free</p>
             <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
-              Read every sample briefing our editors approve, in full, and book a 10-minute walkthrough. No card.{" "}
+              Read every sample briefing our editors approve, in full, and book a 20-minute walkthrough. No card.{" "}
               <Link href="/sample-brief" className="text-primary hover:underline">Or read one now without an account</Link>.
             </p>
           </div>
@@ -150,7 +150,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Is there a free trial?",
-    a: "There's no free trial of the paid plans, but you can see the product first. Our sample briefing is open to everyone, with no account. A free Reader account opens more sample briefings in full, and you can book a 10-minute walkthrough with one of the editors. Explorer (€9/month) then lets you browse the database and open 3 profiles a month.",
+    a: "There's no free trial of the paid plans, but you can see the product first. Our sample briefing is open to everyone, with no account. A free Reader account opens more sample briefings in full, and you can book a 20-minute walkthrough with us. Explorer (€9/month) then lets you browse the database and open 3 profiles a month.",
   },
   {
     q: "How does AI Radar fit with Crunchbase or Dealroom?",

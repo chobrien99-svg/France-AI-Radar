@@ -9,11 +9,9 @@ type Props = {
   /** Enterprise enquiry: no host or slot questions */
   enterprise?: boolean
   source: string | null
-  defaultName?: string
-  defaultEmail?: string
 }
 
-export function WalkthroughForm({ requestMode, enterprise = false, source, defaultName = "", defaultEmail = "" }: Props) {
+export function WalkthroughForm({ requestMode, enterprise = false, source }: Props) {
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle")
   const [error, setError] = useState<string | null>(null)
 
@@ -48,7 +46,7 @@ export function WalkthroughForm({ requestMode, enterprise = false, source, defau
           {enterprise
             ? "We've got your enquiry and will reply by email."
             : requestMode
-            ? "We've got your request and will email you a few times for a 10-minute walkthrough."
+            ? "We've got your request and will email you a few times for a 20-minute walkthrough."
             : "Your answers will be with us before the call. If you haven't picked a slot yet, use the calendar above."}
         </p>
       </div>
@@ -63,11 +61,11 @@ export function WalkthroughForm({ requestMode, enterprise = false, source, defau
       <div className="row2">
         <div>
           <label className="f" htmlFor="wt-name">Name</label>
-          <input id="wt-name" name="full_name" type="text" required defaultValue={defaultName} autoComplete="name" />
+          <input id="wt-name" name="full_name" type="text" required autoComplete="name" />
         </div>
         <div>
           <label className="f" htmlFor="wt-email">Email</label>
-          <input id="wt-email" name="email" type="email" required defaultValue={defaultEmail} autoComplete="email" />
+          <input id="wt-email" name="email" type="email" required autoComplete="email" />
         </div>
       </div>
       <div className="row2">

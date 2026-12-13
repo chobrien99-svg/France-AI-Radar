@@ -43,7 +43,7 @@ export default async function SampleBriefPage() {
         <div className="page-container r2-page" style={{ maxWidth: 720 }}>
           <h1 className="font-serif text-[28px] font-bold">Our sample briefing is being updated</h1>
           <p className="r2-note" style={{ marginTop: 10 }}>
-            Check back shortly, or <Link href={bookingHref("sample_unavailable")} className="r2-inline">book a 10-minute walkthrough</Link> and
+            Check back shortly, or <Link href={bookingHref("sample_unavailable")} className="r2-inline">book a 20-minute walkthrough</Link> and
             we&apos;ll show you a complete briefing live.
           </p>
         </div>

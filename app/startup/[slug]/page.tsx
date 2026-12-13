@@ -288,11 +288,11 @@ export default async function StartupProfilePage({
             <p>
               Every company on the Radar follows the same method. How much a brief contains depends on what can be
               verified: some files are early traces, others are ready for a first call. Questions about whether it fits
-              your workflow? Talk to us for ten minutes, or choose a plan.
+              your workflow? Talk to us for twenty minutes, or choose a plan.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Link href="/start" className="r2-btn o">More sample briefings</Link>
-              <Link href={bookingHref("sample_profile_end")} className="r2-btn p">Book a 10-minute Radar walkthrough</Link>
+              <Link href={bookingHref("sample_profile_end")} className="r2-btn p">Book a 20-minute Radar walkthrough</Link>
               <Link href="/pricing" className="r2-btn o">Choose a plan</Link>
             </div>
           </div>
@@ -360,7 +360,7 @@ function SampleBanner({ signedIn, slug, publicNow }: { signedIn: boolean; slug: 
         )}
         <span style={{ display: "flex", gap: 14 }}>
           {signedIn ? (
-            <Link href={bookingHref("sample_banner")}>Book a 10-minute walkthrough</Link>
+            <Link href={bookingHref("sample_banner")}>Book a 20-minute walkthrough</Link>
           ) : publicNow ? (
             <Link href="/sample-brief">Read it in full</Link>
           ) : (

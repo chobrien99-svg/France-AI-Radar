@@ -78,7 +78,7 @@ export default function SignupPage() {
             <li className="border-l-2 border-l-border bg-card px-4 py-3">
               <strong className="text-foreground">3. Talk to us, or choose a plan</strong>
               <span className="block text-muted-foreground">
-                <Link href="/walkthrough?from=signup_success" className="text-primary hover:underline">Book a 10-minute walkthrough</Link>
+                <Link href="/walkthrough?from=signup_success" className="text-primary hover:underline">Book a 20-minute walkthrough</Link>
                 {" "}or{" "}
                 <Link href="/pricing" className="text-primary hover:underline">see plans</Link>. No card needed until then.
               </span>
@@ -118,7 +118,7 @@ export default function SignupPage() {
           </ul>
           <p className="mt-6 text-[13px] text-muted-foreground">
             Prefer a guided tour?{" "}
-            <Link href="/walkthrough?from=signup_page" className="text-primary hover:underline">Book a 10-minute Radar walkthrough</Link>
+            <Link href="/walkthrough?from=signup_page" className="text-primary hover:underline">Book a 20-minute Radar walkthrough</Link>
             {" "}· <Link href="/product" className="text-primary hover:underline">How it works</Link>
           </p>
         </div>
