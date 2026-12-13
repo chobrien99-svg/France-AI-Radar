@@ -85,7 +85,8 @@ export type NormalizedDraft = {
     | "product_description" | "target_market" | "competitive_landscape" | "technical_thesis"
     | "current_strategy" | "business_model_hypothesis" | "est_next_raise" | "fundraising_signal_summary"
     | "entity_complexity" | "investor_brief" | "analyst_note" | "ai_product_role" | "technology_positioning"
-    | "technology_maturity" | "technology_differentiation",
+    | "technology_maturity" | "technology_differentiation"
+    | "known_facts" | "open_questions" | "first_call_questions",
     string | null
   >
   tags: { tag: string; strength: number }[]
@@ -249,6 +250,28 @@ class Reader {
     return []
   }
 
+  /**
+   * First-call preparation lists, stored one item per line. Accepts a list of
+   * strings, a list of {"question", "why"} objects (stored as "question | why"),
+   * or text already split into lines.
+   */
+  lines(v: unknown, path: string): string | null {
+    const items = Array.isArray(v) ? v : typeof v === "string" ? v.split(/\r?\n/) : (this.list(v, path), [])
+    const out: string[] = []
+    items.forEach((item, i) => {
+      const p = `${path}[${i}]`
+      if (isObj(item)) {
+        const q = this.text(item.question ?? item.q, `${p}.question`)
+        const why = this.text(item.why, `${p}.why`)
+        if (q) out.push(why ? `${q} | ${why}` : q)
+        return
+      }
+      const t = this.text(item, p)
+      if (t) out.push(t.replace(/^(?:[-•*]|\d+[.)])\s*/, "").replace(/\s+/g, " "))
+    })
+    return out.length ? out.join("\n") : null
+  }
+
   obj(v: unknown, path: string): Obj {
     if (v === null || v === undefined) return {}
     if (isObj(v)) return v
@@ -299,6 +322,7 @@ export function validateDraft(raw: unknown, vocab: ImportVocab, today = new Date
   const fundraising = r.obj(raw.fundraising, "fundraising")
   const legal = r.obj(raw.legal, "legal")
   const brief = r.obj(raw.investor_brief, "investor_brief")
+  const firstCall = r.obj(raw.first_call, "first_call")
 
   const name = r.text(company.name, "company.name")
   if (!name) r.fail("company.name", "Company name is required.")
@@ -349,6 +373,9 @@ export function validateDraft(raw: unknown, vocab: ImportVocab, today = new Date
     technology_positioning: r.option(technical.technology_positioning, POSITIONINGS, "technical.technology_positioning", "technology positioning"),
     technology_maturity: r.option(technical.technology_maturity, MATURITIES, "technical.technology_maturity", "technology maturity"),
     technology_differentiation: r.text(technical.technology_differentiation, "technical.technology_differentiation", 1000),
+    known_facts: r.lines(firstCall.known_facts, "first_call.known_facts"),
+    open_questions: r.lines(firstCall.open_questions, "first_call.open_questions"),
+    first_call_questions: r.lines(firstCall.questions, "first_call.questions"),
   }
 
   // Signal tags

@@ -14,8 +14,9 @@ The template mirrors the admin edit page field by field and in the same order. E
 2. **Extract facts.** For each field in Part 3, look for direct evidence in the documents.
 3. **Draft the template** in the exact format of Part 3. Fill every field you can support. For fields you cannot support, write `Unknown`. Never leave a field out.
 4. **Recommend, don't invent.** Where a field calls for editorial judgement (description, classification, positioning, signal strength), give a recommendation and say why in one line.
-5. **Finish with the review sections** in Part 3, section R: conflicts between documents, gaps with the questions that would fill them, and fields that need checking before publication.
-6. **End with the import block** (Part 3, section S): one JSON block holding the same values, which the editor pastes into the site to create the startup.
+5. **Prepare the first call** (Part 3, section Q): what is verified, what is not, and the questions an investor should ask the founders.
+6. **Finish with the review sections** in Part 3, section R: conflicts between documents, gaps with the questions that would fill them, and fields that need checking before publication.
+7. **End with the import block** (Part 3, section S): one JSON block holding the same values, which the editor pastes into the site to create the startup.
 
 If the editor uploads more documents later in the conversation, update the draft, mark what changed with `(updated)`, and output a complete new import block.
 
@@ -313,27 +314,40 @@ Other sectors: [zero or more names from Part 4.7]
 
 The startup page shows an *Investor brief* (2–3 short paragraphs, separated by a blank line) and a *Why this matters* note (1–2 sentences). They are in the *Narrative* section of the edit page, and the import block saves both.
 
+### Q. First-call preparation
+
+The startup page shows a *First-call preparation* box to subscribers, under the investor brief: what is already known, what remains unverified, and what to ask on a first call with the founders. It is in the *First-call preparation* section of the edit page, and the import block saves all three lists. Write for an investor preparing that call, in neutral, factual sentences. One item per line; usually 3–6 items per list. Leave a list `Unknown` rather than padding it.
+
+```
+What we know (verified):      ← one fact per line, each checked against a primary source (registry extract, filing, patent, paper, the company's own published page). End each with its source in brackets, e.g. "(registry extract)". Only Verified or High-confidence facts belong here.
+What remains unverified:      ← one per line: claims the documents make but do not prove (deck figures, customer names, "proprietary" claims), and important gaps in the record. Say why it is unverified.
+Questions for a first call:   ← one per line: "Question | why it matters". The question is what the investor asks the founders; the part after " | " is the gap or claim behind it, e.g. "Who led the capital increase? | The filing names no investor."
+```
+
+Section Q is published to subscribers. Section R3 below is for the editor only: questions about missing documents or fields to fill in.
+
 ### R. Review sections (always include)
 
 ```
 R1. Documents analyzed: [list with dates]
 R2. Conflicts between documents: [field · value A (source) vs value B (source) · which you used and why]
-R3. Gaps and questions for the founders: [the questions that would fill the most important Unknown fields]
+R3. Gaps and questions for the editor: [missing documents, and the questions that would fill the most important Unknown fields]
 R4. Check before publishing: [fields marked Low confidence, Inferred or Unverified]
 R5. Suggested new terms: [concepts with no matching term in Part 4, with the list they would belong to]
 ```
 
 ### S. Import block (always last)
 
-End every draft with **one** fenced `json` block: a machine-readable copy of sections A–P. The editor pastes it into **Admin › Startups › Import from Claude draft**; the site checks it, shows a preview, and creates the startup as a Draft after approval.
+End every draft with **one** fenced `json` block: a machine-readable copy of sections A–Q. The editor pastes it into **Admin › Startups › Import from Claude draft**; the site checks it, shows a preview, and creates the startup as a Draft after approval.
 
 Rules for the block:
 
 - `"schema": "france-ai-radar/startup-draft@1"` must be the first key.
-- **Same values as the readable draft.** Never put a fact in the block that is not in sections A–P.
+- **Same values as the readable draft.** Never put a fact in the block that is not in sections A–Q.
 - **Unknown → `null`**, empty lists → `[]`. Keep every key, even when empty.
 - Use the **exact labels** from Part 4 and Part 3 (e.g. `"AI-Native Applications"`, `"Develops"`, `"Reported"`, `"Pre-Seed"`, `"Media Mention"`). Terms go in the list for their facet: `specializations`, `methods`, `modalities`, `domains`.
 - Dates `"YYYY-MM-DD"` (`"YYYY-MM"` or `"YYYY"` when only that is known). Money as whole euros (`1500000`). Signal strength as a number 1–5. Signal-tag strength as `"Strong"`, `"Moderate"`, `"Neutral"` or `"Weak"`. Yes/No fields as `true`/`false` or `"Yes"`/`"No"`.
+- `first_call` holds section Q: `known_facts` and `open_questions` are lists of strings (one item each, no bullets); `questions` is a list of `{"question": "…", "why": "…"}` (`"why"` may be `null`). Use `[]` for a list you left `Unknown`.
 - Each funding round's `investors` is a list of `{"name": "…", "is_lead": true/false}`, one per named investor (`[]` when none is named). The site matches them to its investor list by name and adds the ones it doesn't know.
 - Do not include a status: imports are always created as Draft.
 - Leave `company.first_seen_at` as `null`: the site sets it to the import date, which drives the Database's "Most recent" sort and "Added to the Radar" filter.
@@ -411,6 +425,20 @@ Example (a fictional company; copy the structure, never the content):
   "investor_brief": {
     "investor_brief": "Exemple Biosystèmes is a Lyon spin-off modelling the gut microbiome mechanistically to predict therapy response.\n\nIt is running paid pilots with two university hospitals and plans a seed round in 2027.",
     "analyst_note": "One of few French teams combining mechanistic biology with clinical microbiome data."
+  },
+  "first_call": {
+    "known_facts": [
+      "Incorporated as a SAS in Lyon on 2025-03-14 (registry extract).",
+      "Raised €1.5M pre-seed, announced 2026-01-20 (company press release)."
+    ],
+    "open_questions": [
+      "The two hospital pilots are named only in the deck; no hospital has confirmed them.",
+      "The 'unique cohort data' claim has no size or source."
+    ],
+    "questions": [
+      { "question": "Which hospitals are running the pilots, and are they paid?", "why": "The deck names them, but nothing public confirms it." },
+      { "question": "How large is the cohort dataset, and who owns it?", "why": "The proprietary-dataset claim is unverified." }
+    ]
   },
   "founders": [
     {
