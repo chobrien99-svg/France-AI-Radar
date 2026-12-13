@@ -104,7 +104,7 @@ export async function PATCH(
     known_facts: fields.known_facts || null,
     open_questions: fields.open_questions || null,
     first_call_questions: fields.first_call_questions || null,
-    is_showcase: fields.is_showcase === "true",
+    is_public_sample: fields.is_public_sample === "true",
     product_description: fields.product_description || null,
     target_market: fields.target_market || null,
     competitive_landscape: fields.competitive_landscape || null,
@@ -119,11 +119,6 @@ export async function PATCH(
     est_next_raise: fields.est_next_raise || null,
     entity_complexity: fields.entity_complexity || null,
   }
-  // Only one showcase brief: clear the flag elsewhere before setting it here.
-  if (fields.is_showcase === "true") {
-    await supabase.from("organization_profiles").update({ is_showcase: false }).eq("is_showcase", true).neq("organization_id", id)
-  }
-
   const profileFields = {
     organization_id: id,
     ...Object.fromEntries(Object.entries(allProfileFields).filter(([key]) => key in fields)),

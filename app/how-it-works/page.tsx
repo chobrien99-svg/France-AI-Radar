@@ -5,7 +5,7 @@ import { SiteFooter } from "@/components/site-footer"
 import { Icon } from "@/components/radar/icons"
 import { StrengthMeter, ReadinessLadder } from "@/components/radar/strength-meter"
 import { createServiceClient } from "@/lib/supabase/server"
-import { loadShowcase } from "@/lib/showcase"
+import { loadPublicSample } from "@/lib/public-sample"
 import { lines, questions } from "@/lib/first-call"
 import { formatDate, signalColor, signalLabel } from "@/lib/radar"
 import { POSITIONING, READINESS, STRENGTH_LEVELS, TAGLINE, readinessFor } from "@/lib/signal-strength"
@@ -51,11 +51,10 @@ const WORKFLOW = [
   },
 ]
 
-const LAYERS: { t: string; d: string; status: string; test?: boolean }[] = [
+const LAYERS: { t: string; d: string; status: string }[] = [
   { t: "Discovery", d: "Who is emerging, and which signals show activity.", status: "In every plan" },
   { t: "Intelligence briefing", d: "What the company is building, who's behind it, the supporting evidence, and why it matters.", status: "Professional" },
-  { t: "First-call preparation", d: "What is already known, what remains unverified, and what an investor should ask.", status: "Professional, being added to briefs" },
-  { t: "Founder qualification", d: "More information gathered by speaking to founders directly.", status: "An idea we're testing with investors", test: true },
+  { t: "First-call preparation", d: "What is already known, what remains unverified, and what an investor should ask, where our editors have prepared it.", status: "Professional" },
 ]
 
 type Excerpt = {
@@ -69,10 +68,10 @@ type Excerpt = {
   stage: keyof typeof READINESS
 }
 
-/** Short, real excerpts from the showcase brief. The full brief needs a free account. */
+/** Short, real excerpts from the current public sample briefing. */
 async function loadExcerpt(): Promise<Excerpt | null> {
   const svc = await createServiceClient()
-  const showcase = await loadShowcase(svc)
+  const showcase = await loadPublicSample(svc)
   if (!showcase) return null
   const [{ data: profile }, { data: signals }] = await Promise.all([
     svc.from("organization_profiles").select("investor_brief, analyst_note, open_questions, first_call_questions").eq("organization_id", showcase.id).maybeSingle(),
@@ -105,7 +104,7 @@ export default async function HowItWorksPage() {
           <h1 className="r2-h1">{TAGLINE}</h1>
           <p className="r2-lede">{POSITIONING}</p>
           <div className="flex flex-wrap gap-2" style={{ paddingTop: 24 }}>
-            <Link href="/sample-brief" className="r2-btn p">Read a complete example brief <Icon name="arrow" size={13} /></Link>
+            <Link href="/sample-brief" className="r2-btn p">Read a complete sample briefing <Icon name="arrow" size={13} /></Link>
             <Link href={bookingHref("how_it_works_hero")} className="r2-btn o" style={{ color: "#fff", borderColor: "rgba(255,255,255,.35)" }}>{WALKTHROUGH_LABEL}</Link>
           </div>
         </div>
@@ -139,7 +138,7 @@ export default async function HowItWorksPage() {
           {ex ? (
             <>
               <p className="r2-note" style={{ marginTop: -8, marginBottom: 22 }}>
-                Taken unedited from our example brief on <strong>{ex.name}</strong>, a published, editor-reviewed Radar file.
+                Taken unedited from our current public sample briefing on <strong>{ex.name}</strong>, a published, editor-reviewed Radar file.
                 Briefs vary in depth with what can be verified; this one is representative, not our richest.
               </p>
               {ex.briefPara && (
@@ -181,12 +180,12 @@ export default async function HowItWorksPage() {
                 <ReadinessLadder stage={ex.stage} compact />
               </div>
               <p style={{ marginTop: 22 }}>
-                <Link href="/sample-brief" className="r2-btn p">Read the whole brief, free account <Icon name="arrow" size={13} /></Link>
+                <Link href="/sample-brief" className="r2-btn p">Read the whole briefing, no account needed <Icon name="arrow" size={13} /></Link>
               </p>
             </>
           ) : (
             <p className="r2-note">
-              Our example brief is being prepared. In the meantime, <Link href={bookingHref("how_it_works_no_example")} className="r2-inline">book a walkthrough</Link> and
+              Our sample briefing is being prepared. In the meantime, <Link href={bookingHref("how_it_works_no_example")} className="r2-inline">book a walkthrough</Link> and
               we&apos;ll show you a full file live.
             </p>
           )}
@@ -198,17 +197,14 @@ export default async function HowItWorksPage() {
           <table className="r2-layers">
             <tbody>
               {LAYERS.map((l) => (
-                <tr key={l.t} className={l.test ? "test" : undefined}>
+                <tr key={l.t}>
                   <th>{l.t}<span className="st">{l.status}</span></th>
                   <td>{l.d}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="r2-note" style={{ marginTop: 12 }}>
-            Founder qualification isn&apos;t on sale. If it would change how you work, tell us on a{" "}
-            <Link href={bookingHref("how_it_works_layers")} className="r2-inline">walkthrough</Link>.
-          </p>
+
         </section>
 
         {/* ---------------- Signal strength ---------------- */}
@@ -276,9 +272,9 @@ export default async function HowItWorksPage() {
         {/* ---------------- CTA ---------------- */}
         <div className="r2-upsell">
           <h5>See it on a real file</h5>
-          <p>Create a free account to read our example brief in full, or let an editor walk you through it in ten minutes.</p>
+          <p>Read our sample briefing in full with no account, or let an editor walk you through it in ten minutes.</p>
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <Link href="/sample-brief" className="r2-btn p">Read the example brief</Link>
+            <Link href="/sample-brief" className="r2-btn p">Read the sample briefing</Link>
             <Link href={bookingHref("how_it_works_footer")} className="r2-btn o">{WALKTHROUGH_LABEL}</Link>
             <Link href="/pricing" className="r2-btn o">See plans</Link>
           </div>

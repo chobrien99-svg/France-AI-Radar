@@ -161,7 +161,7 @@ export default async function EditStartupPage({
     known_facts: profile?.known_facts ?? "",
     open_questions: profile?.open_questions ?? "",
     first_call_questions: profile?.first_call_questions ?? "",
-    is_showcase: profile?.is_showcase ? "true" : "",
+    is_public_sample: profile?.is_public_sample ? "true" : "",
     product_description: profile?.product_description ?? "",
     target_market: profile?.target_market ?? "",
     competitive_landscape: profile?.competitive_landscape ?? "",

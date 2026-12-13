@@ -2,7 +2,7 @@ import Link from "next/link"
 import { AppNav } from "@/components/app-nav"
 import { SiteFooter } from "@/components/site-footer"
 import { createClient } from "@/lib/supabase/server"
-import { hasActiveAccess } from "@/lib/subscription"
+import { FREE_TIER_LABEL, hasActiveAccess } from "@/lib/subscription"
 import { PricingCards } from "./pricing-cards"
 
 export const dynamic = "force-dynamic"
@@ -60,10 +60,19 @@ export default async function PricingPage() {
           </p>
         </div>
 
-        <p className="mx-auto -mt-6 mb-10 max-w-[560px] text-center text-[13px] text-muted-foreground">
-          Not sure yet? <Link href="/sample-brief" className="text-primary hover:underline">Read a complete example brief</Link> with a
-          free account, or <Link href="/walkthrough?from=pricing" className="text-primary hover:underline">book a 10-minute Radar walkthrough</Link>.
-        </p>
+        {/* Free Reader account (no plan): not a Stripe product */}
+        <div className="mx-auto -mt-4 mb-10 flex max-w-[760px] flex-col gap-3 border-l-2 border-l-accent-green bg-card px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-serif text-[15px] font-semibold text-foreground">{FREE_TIER_LABEL} · Free</p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
+              Read every sample briefing our editors approve, in full, and book a 10-minute walkthrough. No card.{" "}
+              <Link href="/sample-brief" className="text-primary hover:underline">Or read one now without an account</Link>.
+            </p>
+          </div>
+          <Link href="/auth/signup?next=/start" className="shrink-0 bg-primary px-4 py-2 text-[13px] font-semibold text-primary-foreground">
+            Create free account
+          </Link>
+        </div>
 
         {/* Billing toggle + tier cards (client) */}
         <PricingCards />
@@ -141,7 +150,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Is there a free trial?",
-    a: "There's no free trial, but you can see the product before paying: a free account opens our example brief in full, a real editor-reviewed Radar file with nothing blurred. You can also book a 10-minute walkthrough with one of the editors at /walkthrough. Explorer at €9/month then lets you browse the database and open 3 profiles a month.",
+    a: "There's no free trial of the paid plans, but you can see the product first. Our sample briefing is open to everyone, with no account. A free Reader account opens more sample briefings in full, and you can book a 10-minute walkthrough with one of the editors. Explorer (€9/month) then lets you browse the database and open 3 profiles a month.",
   },
   {
     q: "How does AI Radar fit with Crunchbase or Dealroom?",

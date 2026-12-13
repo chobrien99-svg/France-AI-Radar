@@ -6,6 +6,22 @@ Track 1 (Onboarding & Marketing), P0. Written 13 December 2026 in answer to the 
 
 ---
 
+## Decisions taken on 13 December (supersede the options below)
+
+| Question | Decision | Built as |
+|---|---|---|
+| Free tier | Separate free account, named **Reader**. Explorer stays the €9/month plan. | `FREE_TIER_LABEL` in `lib/subscription.ts` (one place to rename). Nav badge, account page, signup, pricing and welcome email say Reader for signed-in accounts without a plan (they used to say "Explorer"). |
+| Headline | "Discover earlier. Understand more. Make the right call." + "France AI Radar turns early signals from France's innovation ecosystem into researched company briefings, helping investors identify emerging opportunities and decide where to focus their attention." | `TAGLINE`, `POSITIONING` in `lib/signal-strength.ts`; homepage hero and How it works. |
+| Public sample | No account. Real, editor-approved, refreshed as stronger or newer evidence arrives. | Editors tick **Approved as a sample briefing** on any profile (a pool). `/sample-brief` renders the pool member with the most recent strong signal (strength 4–5), in full, with the same components as profiles, minus email, phone and legal-entity notes; `noindex`. The route takes no parameter, so nothing outside the pool can be requested. Unticking withdraws a profile immediately. |
+| Journey | 1 landing → 2 public sample → 3 choice (Reader / walkthrough / Enterprise) → 4 registration → 5 guided activation → 6 booking calendar | 1 `/` · 2 `/sample-brief` · 3 `NextStepChoice` at the end of the sample (and homepage CTA) · 4 existing signup, now landing on `/start` · 5 `/start`: strongest approved samples (Reader opens them in full), walkthrough, plans · 6 `BookingCalendar`: the hosts' scheduling pages embedded on `/start` and `/walkthrough`. Enterprise enquiries: `/walkthrough?topic=enterprise`. |
+| Founder qualification | Not on public pages. | Removed from How it works; kept as one questionnaire question to test interest. |
+
+Still open: booking provider and the two scheduling links; which profiles to approve as samples; route name (`/how-it-works` vs `/product`); whether the public sample should be indexed; the notification address.
+
+The snapshot approach in section 5 was not built: with a rotating, editor-approved pool, the public route renders the live approved profile through an allowlist of sections instead. A snapshot can still be added if editors want to freeze what is shown.
+
+---
+
 ## 0. Work already on the branch (before the specification arrived)
 
 The specification arrived after the first four priorities had been partly built. The work is kept on the branch so it can be reviewed, reused or dropped.

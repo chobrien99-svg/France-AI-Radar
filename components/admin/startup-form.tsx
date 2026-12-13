@@ -48,8 +48,8 @@ export type StartupFormValues = {
   known_facts: string
   open_questions: string
   first_call_questions: string
-  /** "true" when this is the showcase brief */
-  is_showcase: string
+  /** "true" when approved as a sample briefing */
+  is_public_sample: string
   // Product
   product_description: string
   target_market: string
@@ -78,7 +78,7 @@ const DEFAULTS: StartupFormValues = {
   status: "draft",
   website: "", linkedin_url: "", email: "", phone: "",
   description: "", investor_brief: "", analyst_note: "",
-  known_facts: "", open_questions: "", first_call_questions: "", is_showcase: "",
+  known_facts: "", open_questions: "", first_call_questions: "", is_public_sample: "",
   product_description: "", target_market: "", competitive_landscape: "",
   technical_thesis: "",
   ai_product_role: "", technology_positioning: "", technology_maturity: "", technology_differentiation: "",
@@ -329,18 +329,19 @@ export function StartupForm({ initialValues, initialTags = [], startupId, initia
         </Field>
       </div>
 
-      {/* ── Showcase ── */}
+      {/* ── Public sample ── */}
       <label className="flex items-start gap-2.5 border-l-2 border-l-primary bg-accent px-4 py-3 text-[13px]">
         <input
           type="checkbox"
           className="mt-0.5"
-          checked={form.is_showcase === "true"}
-          onChange={(e) => set("is_showcase", e.target.checked ? "true" : "")}
+          checked={form.is_public_sample === "true"}
+          onChange={(e) => set("is_public_sample", e.target.checked ? "true" : "")}
         />
         <span>
-          <strong>Showcase brief.</strong> Every signed-in account can read this profile in full, without a plan, and
-          &ldquo;Sample brief&rdquo; links point here. Choose a real, fully reviewed file that represents a typical brief, not
-          the richest one. Only one startup can be the showcase: ticking this removes it from the current one.
+          <strong>Approved as a sample briefing.</strong> Free Reader accounts can read this profile in full. Among
+          approved profiles, the one with the most recent strong signal (strength 4–5) is also the public sample anyone
+          can read without an account, minus email and phone. Approve only complete, reviewed files you are happy to
+          show publicly. Untick to withdraw it straight away.
         </span>
       </label>
 

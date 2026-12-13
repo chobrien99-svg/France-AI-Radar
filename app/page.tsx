@@ -8,6 +8,9 @@ import { RadarDish } from "@/components/home/radar-dish"
 import { relativeDate, stageFrom } from "@/lib/radar"
 import { POSITIONING, TAGLINE } from "@/lib/signal-strength"
 import { WALKTHROUGH_LABEL, bookingHref } from "@/lib/walkthrough"
+import { TrackLink } from "@/components/track-link"
+import { loadPublicSample } from "@/lib/public-sample"
+import { FREE_TIER_LABEL } from "@/lib/subscription"
 
 type Row = Record<string, unknown>
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] : v) ?? null
@@ -35,6 +38,7 @@ export const dynamic = "force-dynamic"
 
 export default async function LandingPage() {
   const svc = await createServiceClient()
+  const sample = await loadPublicSample(svc).catch(() => null)
 
   // ---------------- Live data (AI Radar startups only) ----------------
   const { data: aiRadarOrgs } = await svc
@@ -123,15 +127,22 @@ export default async function LandingPage() {
           <div className="page-container lp-hero-in">
             <div className="lp-eye">
               <span className="bk" />
-              Investor intelligence{updated ? ` · Updated ${updated}` : ""}
+              France AI Radar · Investor intelligence{updated ? ` · Updated ${updated}` : ""}
             </div>
-            <h1 className="lp-h1">France <em style={{ fontStyle: "normal" }}>AI</em> Radar</h1>
-            <div className="lp-sub">{TAGLINE}</div>
-            <p className="lp-p">{POSITIONING}</p>
+            <h1 className="lp-h1 claim">{TAGLINE}</h1>
+            <p className="lp-p" style={{ marginTop: 26 }}>{POSITIONING}</p>
             <div className="lp-ctas">
-              <Link href="/sample-brief" className="lp-btn pri">Read a complete example brief <Icon name="arrow" size={13} /></Link>
-              <Link href="/how-it-works" className="lp-btn out">How it works</Link>
+              <TrackLink href="/sample-brief" event="sample_briefing_clicked" location="home_hero" className="lp-btn pri">
+                Read a complete briefing, no account <Icon name="arrow" size={13} />
+              </TrackLink>
+              <TrackLink href={bookingHref("home_hero")} event="walkthrough_clicked" location="home_hero" className="lp-btn out">Book a walkthrough</TrackLink>
             </div>
+            {sample?.latestStrong && (
+              <p className="lp-teaser">
+                <span>Today&apos;s sample briefing:</span> <b>{sample.name}</b>. Latest strong signal, {relativeDate(sample.latestStrong.date)}:{" "}
+                {sample.latestStrong.title}
+              </p>
+            )}
           </div>
           <div className="page-container" style={{ position: "relative", width: "100%" }}>
             <div className="lp-stats">
@@ -213,19 +224,21 @@ export default async function LandingPage() {
           <div className="page-container lp-cta">
             <div>
               <div className="lp-kick">See it before you pay</div>
-              <h2 className="lp-h2">Read a complete brief with a free account.</h2>
+              <h2 className="lp-h2">Read a complete briefing. Then decide.</h2>
             </div>
             <div>
               <p>
-                A free account opens our example brief in full, nothing blurred. Or spend ten minutes with an editor who
-                writes them. Choose a plan when you&apos;re ready.
+                Our sample briefing is open to everyone, nothing blurred. After that: a free {FREE_TIER_LABEL} account opens more
+                sample briefings, an editor can walk you through the Radar in ten minutes, and teams can ask about Enterprise.
               </p>
               <div className="lp-ctas" style={{ justifyContent: "flex-start" }}>
-                <Link href="/sample-brief" className="lp-btn pri">Read the example brief</Link>
-                <Link href={bookingHref("home_cta")} className="lp-btn out">{WALKTHROUGH_LABEL}</Link>
+                <TrackLink href="/sample-brief" event="sample_briefing_clicked" location="home_cta" className="lp-btn pri">Read the sample briefing</TrackLink>
+                <TrackLink href="/auth/signup?next=/start" event="signup_cta_clicked" location="home_cta" className="lp-btn out">Free {FREE_TIER_LABEL} account</TrackLink>
               </div>
-              <p style={{ marginTop: 14 }}>
-                <Link href="/pricing" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>View pricing</Link>
+              <p style={{ marginTop: 14, display: "flex", gap: 18, flexWrap: "wrap" }}>
+                <TrackLink href={bookingHref("home_cta")} event="walkthrough_clicked" location="home_cta" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>{WALKTHROUGH_LABEL}</TrackLink>
+                <TrackLink href="/walkthrough?topic=enterprise&from=home_cta" event="enterprise_contact_clicked" location="home_cta" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>Enterprise enquiries</TrackLink>
+                <Link href="/pricing" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>Pricing</Link>
               </p>
             </div>
           </div>

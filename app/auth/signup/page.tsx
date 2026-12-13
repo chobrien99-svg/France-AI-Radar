@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Events } from "@/lib/analytics"
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button"
+import { FREE_TIER_LABEL } from "@/lib/subscription"
 
 export default function SignupPage() {
   const router = useRouter()
@@ -19,10 +20,10 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
   // Where to go once the account is confirmed: ?next= if given (e.g. a
-  // profile), otherwise the example brief, so new accounts see a full file.
+  // profile), otherwise the guided "Start here" page.
   function nextPath() {
     const n = new URLSearchParams(window.location.search).get("next")
-    return n && n.startsWith("/") && !n.startsWith("//") ? n : "/sample-brief"
+    return n && n.startsWith("/") && !n.startsWith("//") ? n : "/start"
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -63,8 +64,7 @@ export default function SignupPage() {
           </div>
           <h1 className="mb-2 font-serif text-lg font-semibold text-foreground">Check your email</h1>
           <p className="mb-6 text-sm text-muted-foreground">
-            We sent a confirmation link to <strong>{email}</strong>. Click it and you&apos;ll go straight to a complete
-            example brief.
+            We sent a confirmation link to <strong>{email}</strong>. Click it to activate your free {FREE_TIER_LABEL} account.
           </p>
           <ol className="space-y-3 text-left text-[13px]">
             <li className="border-l-2 border-l-primary bg-card px-4 py-3">
@@ -72,8 +72,8 @@ export default function SignupPage() {
               <span className="block text-muted-foreground">The link opens the Radar, signed in.</span>
             </li>
             <li className="border-l-2 border-l-border bg-card px-4 py-3">
-              <strong className="text-foreground">2. Read the example brief, in full</strong>
-              <span className="block text-muted-foreground">A real, editor-reviewed file: signals, founders, why it matters, open questions.</span>
+              <strong className="text-foreground">2. Read strong sample briefings, in full</strong>
+              <span className="block text-muted-foreground">Real, editor-approved files: signals, founders, why each company matters, open questions.</span>
             </li>
             <li className="border-l-2 border-l-border bg-card px-4 py-3">
               <strong className="text-foreground">3. Talk to us, or choose a plan</strong>
@@ -94,13 +94,14 @@ export default function SignupPage() {
       <div className="grid w-full max-w-4xl items-center gap-10 md:grid-cols-[1fr_minmax(0,380px)]">
         {/* What a free account gives you */}
         <div className="order-2 md:order-1">
-          <p className="section-kicker mb-2">Free account · no card</p>
+          <p className="section-kicker mb-2">Free {FREE_TIER_LABEL} account · no card</p>
           <h2 className="mb-3 font-serif text-[26px] font-bold leading-tight tracking-tight text-foreground">
-            Read a complete Radar brief before you pay for anything.
+            See what the Radar delivers before you pay for anything.
           </h2>
           <p className="mb-5 text-[14px] leading-relaxed text-muted-foreground">
-            Your free account opens our example brief in full: a real company, reviewed by an editor, with nothing blurred.
-            It is the same kind of file subscribers read on every company we track. Depth varies with what can be verified.
+            A {FREE_TIER_LABEL} account opens every briefing our editors have approved as a sample, in full: real companies,
+            nothing blurred. They are the same kind of file subscribers read on every company we track. Depth varies with
+            what can be verified.
           </p>
           <ul className="space-y-2.5 text-[13.5px]">
             {[
@@ -134,9 +135,9 @@ export default function SignupPage() {
         </div>
 
         <div className="data-card-compact bg-card p-6">
-          <h1 className="mb-1 font-serif text-lg font-semibold text-foreground">Create a free account</h1>
+          <h1 className="mb-1 font-serif text-lg font-semibold text-foreground">Create a free {FREE_TIER_LABEL} account</h1>
           <p className="mb-6 text-sm text-muted-foreground">
-            Then read the example brief. Choose a plan only when you&apos;re ready.
+            Explorer and Professional plans are separate; choose one only when you&apos;re ready.
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -198,7 +199,7 @@ export default function SignupPage() {
           </form>
 
           <div className="mt-4">
-            <GoogleSignInButton defaultNext="/sample-brief" label="Sign up with Google" onStart={() => Events.signupStarted("google")} />
+            <GoogleSignInButton defaultNext="/start" label="Sign up with Google" onStart={() => Events.signupStarted("google")} />
           </div>
         </div>
 

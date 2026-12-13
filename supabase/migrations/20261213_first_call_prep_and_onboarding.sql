@@ -3,9 +3,9 @@
 -- 1. Three optional text fields on organization_profiles, written by editors
 --    (one item per line). They appear on a startup's page under
 --    "First-call preparation", gated like the investor brief.
--- 2. is_showcase marks the one editorially chosen profile that every signed-in
---    account can read in full before paying (/sample-brief points to it).
---    At most one profile can be the showcase.
+-- 2. is_public_sample marks profiles editors approve as sample briefings.
+--    Every signed-in account (free Reader included) can read them in full;
+--    the one with the most recent strong signal is public at /sample-brief.
 -- 3. onboarding_requests: walkthrough requests and the optional pre-call
 --    questionnaire at /walkthrough (booking itself happens on the hosts'
 --    scheduling pages). The two "interest" answers test product ideas that
@@ -18,10 +18,7 @@ ALTER TABLE public.organization_profiles
   ADD COLUMN IF NOT EXISTS known_facts text,
   ADD COLUMN IF NOT EXISTS open_questions text,
   ADD COLUMN IF NOT EXISTS first_call_questions text,
-  ADD COLUMN IF NOT EXISTS is_showcase boolean NOT NULL DEFAULT false;
-
-CREATE UNIQUE INDEX IF NOT EXISTS organization_profiles_one_showcase
-  ON public.organization_profiles ((true)) WHERE is_showcase;
+  ADD COLUMN IF NOT EXISTS is_public_sample boolean NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS public.onboarding_requests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

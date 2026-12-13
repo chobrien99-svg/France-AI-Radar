@@ -47,8 +47,8 @@ export type OrganizationProfile = {
   known_facts?: string | null
   open_questions?: string | null
   first_call_questions?: string | null
-  /** The editorially chosen example every signed-in account can read in full */
-  is_showcase?: boolean
+  /** Approved as a sample briefing (see lib/public-sample.ts) */
+  is_public_sample?: boolean
   // Technical taxonomy (single-select values; labels in lib/taxonomy.ts)
   ai_product_role: string | null
   technology_positioning: string | null

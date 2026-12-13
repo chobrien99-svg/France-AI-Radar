@@ -1,5 +1,5 @@
 import { createServiceClient } from "@/lib/supabase/server"
-import { hasActiveAccess } from "@/lib/subscription"
+import { FREE_TIER_LABEL, hasActiveAccess } from "@/lib/subscription"
 import { SITE_URL, isEmailConfigured, renderSimpleEmail, sendEmail } from "@/lib/email"
 
 type WelcomeUser = {
@@ -51,14 +51,14 @@ export async function sendWelcomeEmailOnce(user: WelcomeUser) {
     const { html, text } = renderSimpleEmail({
       name: profile.full_name,
       paragraphs: [
-        `Your AI Radar account for ${user.email} has been created.`,
-        "Before you choose a plan, two things you can do with a free account:",
+        `Your free ${FREE_TIER_LABEL} account for ${user.email} is ready.`,
+        "Here is the quickest way to see what the Radar can do for you:",
       ],
       sections: [
         {
-          heading: "Read a complete example brief",
-          url: `${SITE_URL}/sample-brief`,
-          lines: ["A real, editor-reviewed Radar file, shown in full: the signals, the founders, why it matters, and what remains unverified."],
+          heading: "Start here: strong sample briefings",
+          url: `${SITE_URL}/start`,
+          lines: ["Real, editor-approved Radar files you can read in full: the signals, the founders, why each company matters, and what remains unverified."],
         },
         {
           heading: "Book a 10-minute Radar walkthrough",
@@ -66,11 +66,11 @@ export async function sendWelcomeEmailOnce(user: WelcomeUser) {
           lines: ["Pick a slot with Chris or Helen. We show you how to use the Radar, and we'd like to hear how it could fit the way you find companies."],
         },
       ],
-      afterSections: ["When you're ready, a plan unlocks every brief, signal timeline and alert:"],
+      afterSections: ["When you're ready, Explorer and Professional plans open the database, every briefing and alerts:"],
       button: { label: "Choose a plan", url: `${SITE_URL}/pricing` },
       note: "If you didn't create this account, you can ignore this email.",
     })
-    const ok = await sendEmail({ to: user.email, subject: "Your AI Radar account is ready", html, text })
+    const ok = await sendEmail({ to: user.email, subject: "Your free France AI Radar account is ready", html, text })
     if (!ok) await releaseClaim()
   } catch (err) {
     // e.g. a network error reaching Resend after the claim was taken.

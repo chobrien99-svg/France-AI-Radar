@@ -5,9 +5,9 @@
 // ------------------------------------------------------------------
 
 /** The site's positioning, used word for word on public pages. */
-export const TAGLINE = "Beyond the signal. Know who’s worth the call."
+export const TAGLINE = "Discover earlier. Understand more. Make the right call."
 export const POSITIONING =
-  "France AI Radar identifies emerging French AI startups and turns early evidence into researched intelligence briefings—helping investors understand the founders, technology, and opportunity before their first conversation."
+  "France AI Radar turns early signals from France's innovation ecosystem into researched company briefings, helping investors identify emerging opportunities and decide where to focus their attention."
 
 export type StrengthLevel = { value: 1 | 2 | 3 | 4 | 5; label: string; meaning: string }
 

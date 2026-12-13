@@ -6,12 +6,14 @@ import { FIRM_TYPES, FOUNDER_QUALIFICATION, STAGES, WORKFLOW } from "@/lib/walkt
 type Props = {
   /** No host has a booking link: this form is the request, so availability is asked for. */
   requestMode: boolean
+  /** Enterprise enquiry: no host or slot questions */
+  enterprise?: boolean
   source: string | null
   defaultName?: string
   defaultEmail?: string
 }
 
-export function WalkthroughForm({ requestMode, source, defaultName = "", defaultEmail = "" }: Props) {
+export function WalkthroughForm({ requestMode, enterprise = false, source, defaultName = "", defaultEmail = "" }: Props) {
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle")
   const [error, setError] = useState<string | null>(null)
 
@@ -43,9 +45,11 @@ export function WalkthroughForm({ requestMode, source, defaultName = "", default
       <div className="r2-upsell" style={{ marginTop: 0, textAlign: "left" }}>
         <h5>Thank you</h5>
         <p style={{ margin: 0 }}>
-          {requestMode
+          {enterprise
+            ? "We've got your enquiry and will reply by email."
+            : requestMode
             ? "We've got your request and will email you a few times for a 10-minute walkthrough."
-            : "Your answers will be with us before the call. If you haven't picked a slot yet, use one of the booking links above."}
+            : "Your answers will be with us before the call. If you haven't picked a slot yet, use the calendar above."}
         </p>
       </div>
     )
@@ -77,7 +81,7 @@ export function WalkthroughForm({ requestMode, source, defaultName = "", default
         </div>
       </div>
 
-      {requestMode && (
+      {requestMode && !enterprise && (
         <>
           <div>
             <label className="f" htmlFor="wt-host">Who would you like to talk to?</label>
@@ -146,7 +150,7 @@ export function WalkthroughForm({ requestMode, source, defaultName = "", default
       {error && <p style={{ color: "var(--destructive)", fontSize: 13.5, margin: 0 }}>{error}</p>}
       <div>
         <button type="submit" className="r2-btn p" disabled={state === "sending"}>
-          {state === "sending" ? "Sending…" : requestMode ? "Request a walkthrough" : "Send my answers"}
+          {state === "sending" ? "Sending…" : enterprise ? "Send enquiry" : requestMode ? "Request a walkthrough" : "Send my answers"}
         </button>
       </div>
     </form>

@@ -12,7 +12,7 @@ import { DeleteListButton } from "@/components/account/delete-list-button"
 import { ProfileEditor } from "@/components/account/profile-editor"
 import { ChangePassword } from "@/components/account/change-password"
 import { WatchlistView } from "@/components/account/watchlist-view"
-import { hasActiveAccess, isTrialActive } from "@/lib/subscription"
+import { FREE_TIER_LABEL, hasActiveAccess, isTrialActive } from "@/lib/subscription"
 import { WALKTHROUGH_LABEL, bookingHref } from "@/lib/walkthrough"
 
 const TIER_LABEL: Record<string, string> = {
@@ -130,7 +130,7 @@ export default async function AccountPage() {
             <p className="text-[13px] font-semibold text-foreground">{WALKTHROUGH_LABEL}</p>
             <p className="text-[12px] text-muted-foreground">
               Pick a slot with Chris or Helen: how to read a brief, set alerts and use the Radar alongside your other tools.{" "}
-              <Link href="/sample-brief" className="text-primary hover:underline">Read the example brief</Link>
+              <Link href="/start" className="text-primary hover:underline">See strong sample briefings</Link>
             </p>
           </div>
           <Button size="sm" asChild>
@@ -413,7 +413,7 @@ export default async function AccountPage() {
               <p className="metric-label mb-2">Subscription</p>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-serif text-[18px] font-bold text-foreground">
-                  {TIER_LABEL[planTier] ?? planTier} Plan
+                  {tier === "none" ? `${FREE_TIER_LABEL} (free account)` : `${TIER_LABEL[planTier] ?? planTier} Plan`}
                 </h2>
                 <span
                   className={

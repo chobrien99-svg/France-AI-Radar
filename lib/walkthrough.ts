@@ -25,3 +25,35 @@ export function bookingHref(from: string): string {
 }
 
 export const WALKTHROUGH_LABEL = "Book a 10-minute Radar walkthrough"
+
+/**
+ * The address to show inside the page. Scheduling services allow their public
+ * booking pages to be framed; Calendly also takes parameters for an inline view.
+ */
+export function embedUrl(url: string, siteHost: string): string {
+  try {
+    const u = new URL(url)
+    if (/(^|\.)calendly\.com$/i.test(u.hostname)) {
+      u.searchParams.set("embed_type", "Inline")
+      u.searchParams.set("embed_domain", siteHost)
+      u.searchParams.set("hide_gdpr_banner", "1")
+    }
+    return u.toString()
+  } catch {
+    return url
+  }
+}
+
+/** Hosts with a booking page, ready for <BookingCalendar>. */
+export function bookableHosts(siteUrl: string) {
+  const host = (() => {
+    try {
+      return new URL(siteUrl).host
+    } catch {
+      return "www.franceairadar.com"
+    }
+  })()
+  return walkthroughHosts()
+    .filter((h): h is WalkthroughHost & { url: string } => !!h.url)
+    .map((h) => ({ key: h.key, name: h.name, role: h.role, url: h.url, embed: embedUrl(h.url, host) }))
+}

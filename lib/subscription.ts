@@ -69,6 +69,9 @@ export function getExportLimit(tier: string): number | null {
 // Labels
 // ------------------------------------------------------------------
 
+/** The free account (signed in, no plan). Explorer is the €9/month plan. */
+export const FREE_TIER_LABEL = "Reader"
+
 export const TIER_LABELS: Record<string, string> = {
   explorer: "Explorer",
   professional: "Professional",
