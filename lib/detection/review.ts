@@ -40,7 +40,7 @@ function must<T>(res: { data: T; error: { message: string } | null }, what: stri
 }
 
 async function loadCandidate(svc: SupabaseClient, id: string) {
-  const c = must(await svc.from("detection_candidates").select("id, state, project_id, organization_id, title").eq("id", id).maybeSingle(), "Candidate") as Row | null
+  const c = must(await svc.from("detection_candidates").select("id, state, project_id, organization_id, title, founder_stage").eq("id", id).maybeSingle(), "Candidate") as Row | null
   if (!c) throw new ReviewError("Candidate not found")
   return c
 }
@@ -115,8 +115,23 @@ export async function changeState(
 
   if (from === "merged" && to !== "merged") update.merged_into_id = null
 
+  // Rejected and merged candidates can't be on Founders to watch: their stage is removed.
+  const previousStage = (c.founder_stage ?? null) as string | null
+  const dropStage = (to === "rejected" || to === "merged") && previousStage !== null
+  if (dropStage) {
+    update.founder_stage = null
+    update.founder_stage_at = null
+  }
+
   must(await svc.from("detection_candidates").update(update).eq("id", candidateId), "Candidate update")
   await log(svc, { candidate_id: candidateId, actor_id: actorId, action: "state_changed", from_state: from, to_state: to, note: opts.note ?? null, details })
+  if (dropStage) {
+    await log(svc, {
+      candidate_id: candidateId, actor_id: actorId, action: "stage_changed",
+      note: `Removed because the candidate was ${to === "rejected" ? "rejected" : "merged"}`,
+      details: { from_stage: previousStage, to_stage: null },
+    })
+  }
   return { from, to }
 }
 

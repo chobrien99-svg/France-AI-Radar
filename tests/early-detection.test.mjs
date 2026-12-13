@@ -552,7 +552,11 @@ test("founders to watch: editor-only stages need evidence and an AI focus, are r
   assert.equal(stageEvents[0].actor_id, editor)
   assert.equal(cand.state, "watching", "a stage never changes the review state")
 
+  await setFounderStage(db.client, cand.id, "building", editor, { reason: "i-Lab creation prize 2026", aiConfirmed: true })
   await changeState(db.client, cand.id, "rejected", editor)
+  assert.deepEqual([cand.founder_stage, cand.founder_stage_at], [null, null], "rejecting removes the stage")
+  const last = t.candidate_events.filter((e) => e.candidate_id === cand.id && e.action === "stage_changed").at(-1)
+  assert.deepEqual([last.details.from_stage, last.details.to_stage], ["building", null])
   await assert.rejects(setFounderStage(db.client, cand.id, "building", editor, { reason: "x", aiConfirmed: true }), /Reopen it first/)
   assert.equal(snapshot(db.tables), before, "stages never write to public tables")
 })
