@@ -3,11 +3,22 @@ import { requireAdmin } from "@/lib/admin"
 import { createServiceClient } from "@/lib/supabase/server"
 import { ADAPTERS } from "@/lib/connectors/registry"
 import { SourceControls } from "@/components/admin/source-controls"
+import { nextCheck, type ScheduledSource } from "@/lib/connectors/schedule"
 
 type Row = Record<string, unknown>
 
 const when = (iso: unknown) =>
   iso ? new Date(String(iso)).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }) : "never"
+
+/** How often the automatic read checks this source, and when next. */
+function schedule(s: Row) {
+  const every = ADAPTERS[s.slug as string]?.checkEveryDays ?? 1
+  const label = every <= 1 ? "every night" : every === 7 ? "weekly" : `every ${every} days`
+  if (!s.enabled) return `${label}, once switched on`
+  if (!s.history_complete) return `${label}; every night until the history import is complete`
+  const next = nextCheck(s as unknown as ScheduledSource, every)
+  return next ? `${label}; next on or after ${when(next.toISOString()).split(",")[0]}` : `${label}; due tonight`
+}
 
 const STATUS: Record<string, string> = { running: "Running (or stopped unexpectedly)", succeeded: "OK", partial: "OK with problems", failed: "Failed" }
 
@@ -31,7 +42,7 @@ export default async function SourcesPage() {
           What a source finds goes to <Link href="/admin/candidates" className="underline">Candidates</Link> for review; nothing is published.
         </p>
         <p className="mt-2 text-[12px] text-muted-foreground">
-          Daily automatic read (02:47 UTC): {cronOn ? "on, for sources switched on below" : "off. Set EARLY_DETECTION_ENABLED=1 in Vercel to turn it on; you can still read a source by hand."}
+          Automatic reads (checked nightly at 02:47 UTC, each source on its own schedule below): {cronOn ? "on, for sources switched on below" : "off. Set EARLY_DETECTION_ENABLED=1 in Vercel to turn it on; you can still read a source by hand."}
         </p>
       </div>
 
@@ -67,6 +78,7 @@ export default async function SourcesPage() {
                       ? `not complete${open.length ? `: ${open.length} unreadable item${open.length === 1 ? "" : "s"} to retry or dismiss` : ""}. Until it is, everything read is marked as history.`
                       : "not started"}</dd>
                   <dt className="text-muted-foreground">Publisher updates</dt><dd>{s.cadence as string}</dd>
+                  <dt className="text-muted-foreground">Automatic check</dt><dd>{schedule(s)}</dd>
                   {s.url ? (<><dt className="text-muted-foreground">Source page</dt><dd><a className="underline" href={s.url as string} target="_blank" rel="noopener noreferrer">open ↗</a></dd></>) : null}
                 </dl>
                 {s.notes ? <p className="mt-2 text-[12px] text-muted-foreground">{s.notes as string}</p> : null}

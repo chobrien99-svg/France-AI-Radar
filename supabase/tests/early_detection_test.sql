@@ -31,8 +31,8 @@ BEGIN
   -- Seed source, off by default, seeded once.
   SELECT id INTO src FROM detection_sources WHERE slug = 'esr-iphd' AND NOT enabled;
   IF src IS NULL THEN RAISE EXCEPTION 'i-PhD source missing or enabled'; END IF;
-  SELECT count(*) INTO n FROM detection_sources;
-  IF n <> 1 THEN RAISE EXCEPTION 'expected 1 source after two runs, got %', n; END IF;
+  SELECT count(*) INTO n FROM detection_sources WHERE slug = 'esr-iphd';
+  IF n <> 1 THEN RAISE EXCEPTION 'expected 1 i-PhD source after two runs, got %', n; END IF;
   RAISE NOTICE 'i-PhD source seeded once, switched off';
 
   -- Accent-insensitive matching returns ranked suggestions.

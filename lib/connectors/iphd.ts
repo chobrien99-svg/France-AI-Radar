@@ -31,6 +31,8 @@ function personName(p: Record<string, string>) {
 
 export const iphdAdapter: SourceAdapter = {
   slug: "esr-iphd",
+  // A yearly list: checked weekly, not every night.
+  checkEveryDays: 7,
 
   async fetchItems(fetchImpl: FetchLike) {
     const res = await fetchImpl(IPHD_EXPORT_URL, { headers: { Accept: "text/csv" } })

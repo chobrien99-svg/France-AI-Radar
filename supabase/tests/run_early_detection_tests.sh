@@ -31,15 +31,21 @@ history="$root/supabase/migrations/20261105_early_detection_history_state.sql"
 history_rollback="$root/supabase/rollbacks/20261105_early_detection_history_state.sql"
 brand="$root/supabase/migrations/20261106_project_brand_links.sql"
 brand_rollback="$root/supabase/rollbacks/20261106_project_brand_links.sql"
+awards="$root/supabase/migrations/20261214_ilab_inov_sources.sql"
+awards_rollback="$root/supabase/rollbacks/20261214_ilab_inov_sources.sql"
 "${psql[@]}" -f "$here/early_detection_stub.sql"
 
 echo "== migrations (twice)"
 "${psql[@]}" -f "$migration"
 "${psql[@]}" -f "$history"
 "${psql[@]}" -f "$brand"
+"${psql[@]}" -f "$awards"
 "${psql[@]}" -f "$migration"
 "${psql[@]}" -f "$history"
 "${psql[@]}" -f "$brand"
+"${psql[@]}" -f "$awards"
+test "$("${psql[@]}" -c "SELECT string_agg(slug || ':' || enabled || ':' || history_complete, ',' ORDER BY slug) FROM detection_sources" | tr -d ' ')" = "esr-ilab:false:false,esr-inov:false:false,esr-iphd:false:false"
+echo "  i-Lab and i-Nov registered once each, switched off, in history mode"
 test "$("${psql[@]}" -c "SELECT history_complete FROM detection_sources WHERE slug = 'esr-iphd'" | tr -d ' ')" = f
 echo "  history state columns added; i-PhD source starts in history mode"
 "${psql[@]}" -c "INSERT INTO projects (name, slug, brand_name, website_url, linkedin_url) VALUES ('T', 'brand-test', 'Izena', 'https://izena.fr/', 'https://www.linkedin.com/company/izena/')" >/dev/null
@@ -53,6 +59,9 @@ echo "== assertions"
 PGOPTIONS="-c client_min_messages=notice" "${psql[@]}" -f "$here/early_detection_test.sql" 2>&1 | sed -n "s/^psql:[^ ]* NOTICE:  /  /p; /ERROR/p"; test "${PIPESTATUS[0]}" = 0
 
 echo "== rollback, then re-apply"
+"${psql[@]}" -f "$awards_rollback"
+test "$("${psql[@]}" -c "SELECT count(*) FROM detection_sources WHERE slug IN ('esr-ilab', 'esr-inov')" | tr -d ' ')" = 0
+test "$("${psql[@]}" -c "SELECT count(*) FROM detection_sources WHERE slug = 'esr-iphd'" | tr -d ' ')" = 1
 "${psql[@]}" -f "$brand_rollback"
 test "$("${psql[@]}" -c "SELECT count(*) FROM information_schema.columns WHERE table_name = 'projects' AND column_name IN ('brand_name', 'website_url', 'linkedin_url')" | tr -d ' ')" = 0
 "${psql[@]}" -f "$history_rollback"
@@ -64,4 +73,5 @@ test "$("${psql[@]}" -c "SELECT count(*) FROM people" | tr -d ' ')" = 3
 "${psql[@]}" -f "$migration"
 "${psql[@]}" -f "$history"
 "${psql[@]}" -f "$brand"
+"${psql[@]}" -f "$awards"
 echo "All Early Detection migration tests passed."
