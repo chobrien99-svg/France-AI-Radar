@@ -9,10 +9,13 @@ import { Button } from "@/components/ui/button"
 // current page's ?next= is used, so flows like checkout resume after sign-in.
 export function GoogleSignInButton({
   next,
+  defaultNext = "/database",
   label = "Continue with Google",
   onStart,
 }: {
   next?: string
+  /** Used when neither `next` nor the page's ?next= is set */
+  defaultNext?: string
   label?: string
   onStart?: () => void
 }) {
@@ -24,7 +27,7 @@ export function GoogleSignInButton({
     setLoading(true)
     onStart?.()
 
-    const destination = next ?? new URLSearchParams(window.location.search).get("next") ?? "/database"
+    const destination = next ?? new URLSearchParams(window.location.search).get("next") ?? defaultNext
     const callback = new URLSearchParams({ next: destination, via: "google" })
 
     const supabase = createClient()

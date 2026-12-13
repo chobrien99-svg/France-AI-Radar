@@ -1,7 +1,8 @@
+import Link from "next/link"
 import { AppNav } from "@/components/app-nav"
 import { SiteFooter } from "@/components/site-footer"
 import { createClient } from "@/lib/supabase/server"
-import { hasActiveAccess } from "@/lib/subscription"
+import { FREE_TIER_LABEL, hasActiveAccess } from "@/lib/subscription"
 import { PricingCards } from "./pricing-cards"
 
 export const dynamic = "force-dynamic"
@@ -57,6 +58,20 @@ export default async function PricingPage() {
           <p className="mx-auto mt-3 max-w-[460px] text-[13px] text-muted-foreground/70">
             We're starting with a curated set of high-signal companies and expanding the database weekly.
           </p>
+        </div>
+
+        {/* Free Reader account (no plan): not a Stripe product */}
+        <div className="mx-auto -mt-4 mb-10 flex max-w-[760px] flex-col gap-3 border-l-2 border-l-accent-green bg-card px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-serif text-[15px] font-semibold text-foreground">{FREE_TIER_LABEL} · Free</p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
+              Read every sample briefing our editors approve, in full, and book a 10-minute walkthrough. No card.{" "}
+              <Link href="/sample-brief" className="text-primary hover:underline">Or read one now without an account</Link>.
+            </p>
+          </div>
+          <Link href="/auth/signup?next=/start" className="shrink-0 bg-primary px-4 py-2 text-[13px] font-semibold text-primary-foreground">
+            Create free account
+          </Link>
         </div>
 
         {/* Billing toggle + tier cards (client) */}
@@ -123,7 +138,7 @@ export default async function PricingPage() {
 const FAQ_ITEMS = [
   {
     q: "Where does the data come from?",
-    a: "AI Radar combines public registry data (INPI/RCS), patent filings (INPI, EPO), job posting analysis, LinkedIn signals, press monitoring, and our editorial team's primary research. All intelligence is verified before publication.",
+    a: "Official registers and company filings (BODACC, RCS), patent records, the tech press and news, and our editors' own research into each company and its founders. Automated monitoring proposes signals; an editor reviews every signal and brief before it is published. See How it works for the full process.",
   },
   {
     q: "How often is the database updated?",
@@ -135,10 +150,10 @@ const FAQ_ITEMS = [
   },
   {
     q: "Is there a free trial?",
-    a: "There's no free trial, but Explorer at €9/month gives you access to browse the database and preview up to 3 startup profiles per month — enough to evaluate the intelligence before upgrading to Professional.",
+    a: "There's no free trial of the paid plans, but you can see the product first. Our sample briefing is open to everyone, with no account. A free Reader account opens more sample briefings in full, and you can book a 10-minute walkthrough with one of the editors. Explorer (€9/month) then lets you browse the database and open 3 profiles a month.",
   },
   {
-    q: "How is AI Radar different from Crunchbase or Dealroom?",
-    a: "Crunchbase and Dealroom are retrospective — they record what already happened. AI Radar is forward-looking: we detect pre-announcement signals like hiring velocity, corporate restructuring, patent filings, and founder moves before they hit the press. We also focus exclusively on the French AI ecosystem, with editorial depth that broad platforms can't match.",
+    q: "How does AI Radar fit with Crunchbase or Dealroom?",
+    a: "They are built for breadth: screening companies worldwide and recording rounds once they are announced. AI Radar covers one ecosystem, French AI, in depth and earlier: we pick up companies at incorporation or first public trace, research them, and write a brief on why each one matters, what is still unverified and what to ask on a first call. Many readers use both: a platform to see the market, the Radar to decide whom to call.",
   },
 ]

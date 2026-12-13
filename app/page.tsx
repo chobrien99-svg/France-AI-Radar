@@ -6,6 +6,11 @@ import { Icon } from "@/components/radar/icons"
 import { FranceMap } from "@/components/home/france-map"
 import { RadarDish } from "@/components/home/radar-dish"
 import { relativeDate, stageFrom } from "@/lib/radar"
+import { POSITIONING, TAGLINE } from "@/lib/signal-strength"
+import { WALKTHROUGH_LABEL, bookingHref } from "@/lib/walkthrough"
+import { TrackLink } from "@/components/track-link"
+import { loadPublicSample } from "@/lib/public-sample"
+import { FREE_TIER_LABEL } from "@/lib/subscription"
 
 type Row = Record<string, unknown>
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] : v) ?? null
@@ -33,6 +38,7 @@ export const dynamic = "force-dynamic"
 
 export default async function LandingPage() {
   const svc = await createServiceClient()
+  const sample = await loadPublicSample(svc).catch(() => null)
 
   // ---------------- Live data (AI Radar startups only) ----------------
   const { data: aiRadarOrgs } = await svc
@@ -71,9 +77,6 @@ export default async function LandingPage() {
   }
   const qStart = quarterStart(new Date()).toISOString().slice(0, 10)
 
-  const activity = (o: Row) => (latestBy.get(o.id as string) ?? (o.last_signal_date as string | null) ?? (o.updated_at as string | null) ?? "")
-  const byActivity = [...orgs].sort((a, b) => activity(b).localeCompare(activity(a)))
-
   const stats = [
     { n: orgs.length, l: "Startups on Radar" },
     { n: signals.filter((s) => ((s.signal_date as string | null) ?? "") >= qStart).length, l: "Signals this quarter" },
@@ -90,7 +93,6 @@ export default async function LandingPage() {
   const mapCities = [...cityCount.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c)
 
   const updated = updatedLabel(orgs.map((o) => o.updated_at as string | null).filter(Boolean).sort().pop() ?? null)
-  const sampleHref = byActivity[0] ? `/startup/${byActivity[0].slug}` : "/pricing"
 
   // "This week on the Radar": anonymous cards, the 3 startups most recently added
   // to the Radar (same order as the database's "Most recent" sort)
@@ -125,18 +127,22 @@ export default async function LandingPage() {
           <div className="page-container lp-hero-in">
             <div className="lp-eye">
               <span className="bk" />
-              Investor intelligence{updated ? ` · Updated ${updated}` : ""}
+              France AI Radar · Investor intelligence{updated ? ` · Updated ${updated}` : ""}
             </div>
-            <h1 className="lp-h1">France <em style={{ fontStyle: "normal" }}>AI</em> Radar</h1>
-            <div className="lp-sub">Discover French AI startups before the market.</div>
-            <p className="lp-p">
-              AI startups across France at their earliest signal: at incorporation, in stealth, or at their first
-              public trace. Built from filings, founder activity and ecosystem signals.
-            </p>
+            <h1 className="lp-h1 claim">{TAGLINE}</h1>
+            <p className="lp-p" style={{ marginTop: 26 }}>{POSITIONING}</p>
             <div className="lp-ctas">
-              <Link href="/database" className="lp-btn pri">Explore the Database <Icon name="arrow" size={13} /></Link>
-              <Link href={sampleHref} className="lp-btn out">View sample report</Link>
+              <TrackLink href="/sample-brief" event="sample_briefing_clicked" location="home_hero" className="lp-btn pri">
+                Read a complete briefing, no account <Icon name="arrow" size={13} />
+              </TrackLink>
+              <TrackLink href={bookingHref("home_hero")} event="walkthrough_clicked" location="home_hero" className="lp-btn out">Book a walkthrough</TrackLink>
             </div>
+            {sample?.latestStrong && (
+              <p className="lp-teaser">
+                <span>Today&apos;s sample briefing:</span> <b>{sample.name}</b>. Latest strong signal, {relativeDate(sample.latestStrong.date)}:{" "}
+                {sample.latestStrong.title}
+              </p>
+            )}
           </div>
           <div className="page-container" style={{ position: "relative", width: "100%" }}>
             <div className="lp-stats">
@@ -152,20 +158,20 @@ export default async function LandingPage() {
           <div className="page-container">
             <div className="lp-why">
               <div>
-                <div className="lp-kick">Why the Radar</div>
-                <h2 className="lp-h2">Intelligence,<br />not noise.</h2>
+                <div className="lp-kick">From first signal to first call</div>
+                <h2 className="lp-h2">A signal says something happened.<br />A brief says whether it matters.</h2>
               </div>
               <p>
-                Directories aggregate the loud. News feeds rehash the announced. The Radar reads what companies{" "}
-                <em>do</em> before they <em>say</em>: filings, hiring velocity, patents, founder movements, weighed as
-                signal strength.
+                We detect an early signal, investigate the company and its founders, and assemble a researched brief:
+                what is verified, what isn&apos;t, and what to ask. Then we keep tracking it.{" "}
+                <Link href="/product" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>See the five steps</Link>
               </p>
             </div>
             <div className="lp-cols">
               {[
-                ["01", "Signal detection", "Fundraising moves, restructuring, key hires and pivots, surfaced before they hit the press."],
-                ["02", "Founder intelligence", "Big Tech alumni, repeat founders, academic spinouts: every background mapped and scored."],
-                ["03", "Sector mapping", "AI Agents, Robotics, BioAI, DeepTech and more. Filterable, exportable, always current."],
+                ["01", "Discovery", "Who is emerging, and which signals show it: register filings, launches, hires, scored for strength."],
+                ["02", "Intelligence briefing", "What the company is building, who is behind it, the evidence with sources, and why it matters."],
+                ["03", "First-call preparation", "What is already known, what remains unverified, and the questions worth asking."],
               ].map(([n, t, b]) => (
                 <div key={n} className="lp-col">
                   <div className="n">№ {n}</div>
@@ -217,18 +223,23 @@ export default async function LandingPage() {
         <section className="lp-sec">
           <div className="page-container lp-cta">
             <div>
-              <div className="lp-kick">Ready to see the full picture</div>
-              <h2 className="lp-h2">Join investors tracking the French AI ecosystem with clarity.</h2>
+              <div className="lp-kick">See it before you pay</div>
+              <h2 className="lp-h2">Read a complete briefing. Then decide.</h2>
             </div>
             <div>
               <p>
-                Professional access: unlimited profiles, full signal timelines, founder analysis, investor briefs, CSV
-                exports and alerts.
+                Our sample briefing is open to everyone, nothing blurred. After that: a free {FREE_TIER_LABEL} account opens more
+                sample briefings, an editor can walk you through the Radar in ten minutes, and teams can ask about Enterprise.
               </p>
               <div className="lp-ctas" style={{ justifyContent: "flex-start" }}>
-                <Link href="/pricing" className="lp-btn pri">View pricing</Link>
-                <Link href={sampleHref} className="lp-btn out">Read a sample report</Link>
+                <TrackLink href="/sample-brief" event="sample_briefing_clicked" location="home_cta" className="lp-btn pri">Read the sample briefing</TrackLink>
+                <TrackLink href="/auth/signup?next=/start" event="signup_cta_clicked" location="home_cta" className="lp-btn out">Free {FREE_TIER_LABEL} account</TrackLink>
               </div>
+              <p style={{ marginTop: 14, display: "flex", gap: 18, flexWrap: "wrap" }}>
+                <TrackLink href={bookingHref("home_cta")} event="walkthrough_clicked" location="home_cta" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>{WALKTHROUGH_LABEL}</TrackLink>
+                <TrackLink href="/walkthrough?topic=enterprise&from=home_cta" event="enterprise_contact_clicked" location="home_cta" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>Enterprise enquiries</TrackLink>
+                <Link href="/pricing" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>Pricing</Link>
+              </p>
             </div>
           </div>
         </section>

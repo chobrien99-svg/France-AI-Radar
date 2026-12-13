@@ -12,7 +12,8 @@ import { DeleteListButton } from "@/components/account/delete-list-button"
 import { ProfileEditor } from "@/components/account/profile-editor"
 import { ChangePassword } from "@/components/account/change-password"
 import { WatchlistView } from "@/components/account/watchlist-view"
-import { hasActiveAccess, isTrialActive } from "@/lib/subscription"
+import { FREE_TIER_LABEL, hasActiveAccess, isTrialActive } from "@/lib/subscription"
+import { WALKTHROUGH_LABEL, bookingHref } from "@/lib/walkthrough"
 
 const TIER_LABEL: Record<string, string> = {
   explorer: "Explorer",
@@ -121,6 +122,20 @@ export default async function AccountPage() {
           {profile.full_name && (
             <p className="mt-1 text-[13px] text-muted-foreground">{profile.email}</p>
           )}
+        </div>
+
+        {/* Walkthrough: open to every account, with or without a plan */}
+        <div className="mb-8 flex flex-col gap-3 border-l-2 border-l-clay bg-card px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[13px] font-semibold text-foreground">{WALKTHROUGH_LABEL}</p>
+            <p className="text-[12px] text-muted-foreground">
+              Pick a slot with Chris O&apos;Brien: how to read a brief, set alerts and use the Radar alongside your other tools.{" "}
+              <Link href="/start" className="text-primary hover:underline">See strong sample briefings</Link>
+            </p>
+          </div>
+          <Button size="sm" asChild>
+            <Link href={bookingHref("account")}>Book a walkthrough</Link>
+          </Button>
         </div>
 
         {/* Admin shortcut — only visible to admins */}
@@ -398,7 +413,7 @@ export default async function AccountPage() {
               <p className="metric-label mb-2">Subscription</p>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-serif text-[18px] font-bold text-foreground">
-                  {TIER_LABEL[planTier] ?? planTier} Plan
+                  {tier === "none" ? `${FREE_TIER_LABEL} (free account)` : `${TIER_LABEL[planTier] ?? planTier} Plan`}
                 </h2>
                 <span
                   className={

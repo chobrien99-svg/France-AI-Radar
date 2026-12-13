@@ -64,3 +64,7 @@
 .lp-card:hover{border-color:rgba(255,255,255,.08)}
 @media (prefers-reduced-motion:reduce){.lp-eye .bk{animation:none}}
 @media (max-width:560px){.lp-hero-in{padding:72px 0 56px}.lp-stat{padding:18px 16px}}
+.lp-h1.claim{font-size:clamp(40px,6.2vw,88px);line-height:1;letter-spacing:-.03em;max-width:15ch;text-wrap:balance}
+.lp-teaser{margin-top:22px;font-size:14px;line-height:1.5;color:#C9D2DE;max-width:640px}
+.lp-teaser span{font-family:var(--r2-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--e-blue-soft)}
+.lp-teaser b{color:#F5F8FC}

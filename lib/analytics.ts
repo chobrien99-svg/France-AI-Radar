@@ -116,4 +116,8 @@ export const Events = {
     trackEvent("export_completed", { startup_slug: slug }),
   alertSet: (slug: string) => trackEvent("alert_set", { startup_slug: slug }),
   watchlistAdded: (slug: string) => trackEvent("watchlist_added", { startup_slug: slug }),
+  sampleBriefingViewed: (slug: string, signedIn: boolean) =>
+    trackEvent("sample_briefing_viewed", { startup_slug: slug, signed_in: signedIn }),
+  ctaClicked: (event: "sample_briefing_clicked" | "signup_cta_clicked" | "walkthrough_clicked" | "enterprise_contact_clicked", location: string) =>
+    trackEvent(event, { location }),
 }

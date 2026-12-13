@@ -43,6 +43,12 @@ export type OrganizationProfile = {
   fundraising_signal_summary: string | null
   est_next_raise: string | null
   entity_complexity: string | null
+  // First-call preparation (one item per line)
+  known_facts?: string | null
+  open_questions?: string | null
+  first_call_questions?: string | null
+  /** Approved as a sample briefing (see lib/public-sample.ts) */
+  is_public_sample?: boolean
   // Technical taxonomy (single-select values; labels in lib/taxonomy.ts)
   ai_product_role: string | null
   technology_positioning: string | null

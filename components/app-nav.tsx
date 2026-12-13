@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { AnalyticsIdentifier } from "@/components/analytics-identifier"
+import { FREE_TIER_LABEL, hasActiveAccess } from "@/lib/subscription"
 
 const TIER_LABEL: Record<string, string> = {
   explorer: "Explorer",
@@ -11,7 +12,7 @@ const TIER_LABEL: Record<string, string> = {
 export async function AppNav({
   activePage,
 }: {
-  activePage?: "home" | "database" | "pricing" | "account"
+  activePage?: "home" | "product" | "start" | "database" | "pricing" | "account"
 }) {
   const supabase = await createClient()
   const {
@@ -21,15 +22,17 @@ export async function AppNav({
   let tier: string | null = null
   let userEmail: string | null = null
   let isAdmin = false
+  let hasPlan = false
   if (user) {
     const { data } = await supabase
       .from("profiles")
-      .select("subscription_tier, email, is_admin")
+      .select("subscription_tier, subscription_status, trial_ends_at, email, is_admin")
       .eq("id", user.id)
       .single()
     tier = data?.subscription_tier ?? "explorer"
     userEmail = data?.email ?? user.email ?? null
     isAdmin = !!data?.is_admin
+    hasPlan = hasActiveAccess(data)
   }
 
   const navLink = (page: typeof activePage) =>
@@ -64,12 +67,20 @@ export async function AppNav({
           <Link href="/" className={navLink("home")}>
             Home
           </Link>
+          <Link href="/product" className={navLink("product")}>
+            Product
+          </Link>
           <Link href="/database" className={navLink("database")}>
             Database
           </Link>
           <Link href="/pricing" className={navLink("pricing")}>
             Pricing
           </Link>
+          {user && !hasPlan && (
+            <Link href="/start" className={navLink("start")}>
+              Start here
+            </Link>
+          )}
           {user && (
             <Link href="/account" className={navLink("account")}>
               My Account
@@ -85,7 +96,7 @@ export async function AppNav({
                 href="/account"
                 className="rounded-[3px] border border-white/20 px-2 py-0.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-tx-dm transition-colors duration-200 hover:text-tx-d"
               >
-                {TIER_LABEL[tier] ?? tier}
+                {hasPlan ? TIER_LABEL[tier] ?? tier : FREE_TIER_LABEL}
               </Link>
               <form action="/auth/signout" method="POST">
                 <button
@@ -105,10 +116,10 @@ export async function AppNav({
                 Log in
               </Link>
               <Link
-                href="/pricing"
+                href="/auth/signup"
                 className="rounded-[5px] bg-primary px-3 py-1.5 text-[13px] font-semibold text-white transition-colors duration-200 hover:bg-primary-container"
               >
-                Get Access
+                Free account
               </Link>
             </>
           )}
