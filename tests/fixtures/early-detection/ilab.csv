@@ -1,0 +1,7 @@
+dossier_aide;genre;moto;resume;grand_prix;identifiant;annee_de_concours;type_de_candidature;domaine_technologique;id_region;region;nom_du_laureat;prenom_du_candidat;idref;projet;email;deja_laureat_en;jury;ndeg_siret;ndeg_siren;libelle_entreprise;site_web_entreprise;lienc_vers_scanr;id_de_l_unite_de_recherche_liee_au_projet;unite_de_recherche_liee_au_projet;sigle_de_l_unite_de_recherche_liee_au_projet;id_de_la_structure_liee_au_projet;structure_liee_au_projet
+;Femme;Vision par ordinateur pour trier les déchets plastiques;"Un réseau de neurones identifie les polymères en temps réel.
+Première ligne pilote en 2026.";Grand prix;PXL-9001;2026;création-développement;Numérique;;Bretagne;Lemoine;Claire;123456789;TRIVISION;claire@example.fr;Non disponible;National;91234567800011;912345678;TRIVISION SAS;trivision.example;;['200012345A'];['Institut de recherche en informatique'];['IRI'];;
+;Homme;Modèle de langage pour l'analyse de contrats;Intelligence artificielle appliquée au droit.;;PXL-9002;2025;en émergence;Numérique;;Île-de-France;Garnier;Paul;;LEXIA;paul@example.fr;;National;;;;;;;;;['0751234X'];['Université Exemple']
+;Homme;Ciment bas carbone;Nouveau liant minéral.;;PXL-9003;2025;création-développement;Matériaux;;Occitanie;Martin;Luc;;BETONVERT;;;;;923456789;BETONVERT;;;;;;;
+;Homme;Apprentissage profond pour la radiologie;;;N1905001;2019;en émergence;;;;Ancien;Marc;;OLDRADIO;;;;;;;;;;;;;
+;Femme;Intelligence artificielle pour la vigne;;;PXL-9004;2026;en émergence;;;;Roux;Anne;;;;;;;;;;;;;;;

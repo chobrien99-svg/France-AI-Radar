@@ -39,7 +39,7 @@ export type CandidateDraft = {
     name: string
     summary: string | null
     sector: string | null
-    commercializationStatus: "research" | "maturation" | "awarded" | "unknown"
+    commercializationStatus: "research" | "maturation" | "awarded" | "incorporated" | "unknown"
   } | null
   award: {
     awardType: "competition" | "prize" | "grant" | "label" | "fellowship" | "other"
@@ -50,12 +50,20 @@ export type CandidateDraft = {
     editionYear: number | null
     awardDate: string | null
     funderName: string | null
+    /** Only when the source publishes it (e.g. an i-Nov subsidy), in euros. */
+    amountEur?: number | null
   } | null
   subjects: SubjectDraft[]
 }
 
 export type SourceAdapter = {
   slug: string
+  /**
+   * How often the automatic read checks this source, in days. Yearly award
+   * lists change a few times a year at most, so they are checked weekly
+   * rather than every night. Default 1 (every night). "Read now" always reads.
+   */
+  checkEveryDays?: number
   /** Reads the whole source (or the next page after `cursor`). */
   fetchItems(fetchImpl: FetchLike, cursor: unknown): Promise<{ items: Record<string, string>[]; cursor: unknown }>
   normalize(raw: Record<string, string>): NormalizedItem

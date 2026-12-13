@@ -74,7 +74,10 @@ export async function buildCandidate(
         must(await svc.from("projects").update({ name: draft.project.name, summary: draft.project.summary, sector: draft.project.sector })
           .eq("id", existing.project_id as string), "Project text")
         if (draft.award) {
-          must(await svc.from("awards").update({ category: draft.award.category, edition_year: draft.award.editionYear, source_record_id: record.id })
+          must(await svc.from("awards").update({
+            category: draft.award.category, edition_year: draft.award.editionYear, source_record_id: record.id,
+            amount: draft.award.amountEur ?? null, currency: draft.award.amountEur ? "EUR" : null,
+          })
             .eq("recipient_project_id", existing.project_id as string).eq("program_name", draft.award.programName), "Award")
         }
       }
@@ -161,6 +164,8 @@ export async function buildCandidate(
         award_date: draft.award.awardDate,
         recipient_project_id: projectId,
         funder_name: draft.award.funderName,
+        amount: draft.award.amountEur ?? null,
+        currency: draft.award.amountEur ? "EUR" : null,
         source_record_id: record.id,
       }), "Award")
     }
@@ -285,6 +290,8 @@ async function reconcileSubjects(svc: SupabaseClient, candidate: { id: string; p
 /** Suggested existing records for a named person or organization. Never fails the build. */
 export async function matchOptions(svc: SupabaseClient, s: SubjectDraft) {
   try {
+    // A company with a SIREN: the record already holding that SIREN comes first.
+    const bySiren = s.role === "company" && s.identifiers.siren ? await sirenMatches(svc, s.identifiers.siren) : []
     if (s.role === "person") {
       const { data, error } = await svc.rpc("detection_match_people", { p_name: s.name, p_limit: 5 })
       if (error) return []
@@ -293,13 +300,28 @@ export async function matchOptions(svc: SupabaseClient, s: SubjectDraft) {
         .map((r) => ({ id: r.id, kind: "person", name: r.full_name, slug: r.slug, score: Math.round(Number(r.score) * 100) / 100, basis: "name similarity" }))
     }
     const { data, error } = await svc.rpc("detection_match_organizations", { p_name: s.name, p_types: ORG_TYPES[s.role], p_limit: 5 })
-    if (error) return []
-    return ((data ?? []) as Row[])
-      .filter((r) => Number(r.score) >= MIN_MATCH_SCORE)
+    const byName = error ? [] : ((data ?? []) as Row[])
+      .filter((r) => Number(r.score) >= MIN_MATCH_SCORE && !bySiren.some((o) => o.id === r.id))
       .map((r) => ({ id: r.id, kind: "organization", name: r.name, slug: r.slug, type: r.organization_type, score: Math.round(Number(r.score) * 100) / 100, basis: "name similarity" }))
+    return [...bySiren, ...byName].slice(0, 5)
   } catch {
     return []
   }
+}
+
+/** Organizations whose legal entity has this SIREN (read only). */
+async function sirenMatches(svc: SupabaseClient, siren: string) {
+  const { data, error } = await svc.from("legal_entities").select("organizations(id, name, slug, organization_type)").eq("siren", siren).limit(3)
+  if (error) return []
+  const seen = new Set<string>()
+  const out: Row[] = []
+  for (const r of (data ?? []) as Row[]) {
+    const o = (Array.isArray(r.organizations) ? r.organizations[0] : r.organizations) as Row | null
+    if (!o || seen.has(o.id as string) || !ORG_TYPES.company.includes(String(o.organization_type))) continue
+    seen.add(o.id as string)
+    out.push({ id: o.id, kind: "organization", name: o.name, slug: o.slug, type: o.organization_type, score: 1, basis: `same SIREN (${siren})` })
+  }
+  return out
 }
 
 async function findEdition(svc: SupabaseClient, ctx: BuildContext, programSlug: string | null, year: number | null) {

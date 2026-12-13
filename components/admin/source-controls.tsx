@@ -37,7 +37,7 @@ export function SourceControls({ slug, enabled, neverRead, openFailures = 0 }: {
     const data = await res.json().catch(() => ({}))
     setBusy(null)
     if (!res.ok) setMessage(data.error ?? "Something went wrong")
-    else setMessage(`${data.status === "failed" ? "Read failed" : "Done"}: ${data.fetched} items, ${data.newRecords} new, ${data.changedRecords} changed, ${data.candidatesCreated} new candidates${data.failedRecords ? `, ${data.failedRecords} unreadable` : ""}${data.failuresResolved ? `, ${data.failuresResolved} earlier problems resolved` : ""}.${data.isHistoryImport ? ` Marked as history; history import ${data.historyComplete ? "now complete" : "not complete yet"}.` : ""}${data.errors?.length && data.status === "failed" ? ` ${data.errors[0]}` : ""}`)
+    else setMessage(`${data.status === "failed" ? "Read failed" : "Done"}: ${data.fetched} items, ${data.newRecords} new, ${data.changedRecords} changed, ${data.candidatesCreated} new candidates${data.failedRecords ? `, ${data.failedRecords} unreadable` : ""}${data.failuresResolved ? `, ${data.failuresResolved} earlier problems resolved` : ""}.${data.leftForNextRun ? ` ${data.leftForNextRun} items still to check for candidates: click Read now again (or the nightly read will finish them).` : ""}${data.isHistoryImport ? ` Marked as history; history import ${data.historyComplete ? "now complete" : "not complete yet"}.` : ""}${data.errors?.length && data.status === "failed" ? ` ${data.errors[0]}` : ""}`)
     router.refresh()
   }
 
@@ -58,7 +58,7 @@ export function SourceControls({ slug, enabled, neverRead, openFailures = 0 }: {
           </Button>
         )}
         <Button size="sm" variant="ghost" disabled={!!busy} onClick={toggle}>
-          {busy === "toggle" ? "Saving…" : enabled ? "Switch off daily read" : "Switch on daily read"}
+          {busy === "toggle" ? "Saving…" : enabled ? "Switch off automatic reads" : "Switch on automatic reads"}
         </Button>
       </div>
       {neverRead && <p className="mt-1 text-[11px] text-muted-foreground">The first read imports the source&rsquo;s history: everything found is marked as history, not news, until the import is complete (no unreadable items left).</p>}

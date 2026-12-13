@@ -33,6 +33,8 @@ export type RunSummary = {
   failuresResolved: number
   isHistoryImport: boolean
   historyComplete: boolean
+  /** Items stored but not yet turned into candidates because the run ran out of time. */
+  leftForNextRun: number
   errors: string[]
 }
 
@@ -42,11 +44,20 @@ type Options = {
   /** Waits between download attempts (tests pass a no-op). */
   sleep?: (ms: number) => Promise<void>
   now?: () => Date
+  /**
+   * Time allowed for building candidates before stopping cleanly (the
+   * server stops a request after 5 minutes). What is left is finished by the
+   * next read, and the history import isn't complete until it is.
+   */
+  budgetMs?: number
+  /** Milliseconds clock for the time limit (tests pass a fake one). */
+  clock?: () => number
 }
 
 const PAGE = 1000
 const MAX_ERRORS = 50
 const RETRY_DELAYS_MS = [2_000, 8_000]
+const DEFAULT_BUDGET_MS = 230_000
 
 /** Stable JSON (sorted keys) so the same content always hashes the same. */
 export function contentHash(payload: unknown): string {
@@ -77,11 +88,14 @@ export function withRetry(fetchImpl: FetchLike, sleep: (ms: number) => Promise<v
 
 export async function runSource(svc: SupabaseClient, slug: string, opts: Options): Promise<RunSummary> {
   const now = opts.now ?? (() => new Date())
+  const clock = opts.clock ?? Date.now
+  const startedAt = clock()
+  const budgetMs = opts.budgetMs ?? DEFAULT_BUDGET_MS
   const sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)))
   const summary: RunSummary = {
     runId: null, status: "succeeded", fetched: 0, newRecords: 0, changedRecords: 0, unchangedRecords: 0,
     failedRecords: 0, candidatesCreated: 0, candidatesUpdated: 0, notRelevant: 0, failuresResolved: 0,
-    isHistoryImport: false, historyComplete: false, errors: [],
+    isHistoryImport: false, historyComplete: false, leftForNextRun: 0, errors: [],
   }
   const note = (msg: string) => { if (summary.errors.length < MAX_ERRORS) summary.errors.push(msg) }
 
@@ -152,6 +166,13 @@ export async function runSource(svc: SupabaseClient, slug: string, opts: Options
     try { const k = adapter.looseKey?.(raw); return k ? `~${k}` : null } catch { return null }
   }
   const seenIds: string[] = []
+  // Older versions never checked for candidates (e.g. a run stopped by the time
+  // limit, then the publisher changed the item): the current version replaces
+  // them, so they are retired instead of waiting for ever.
+  const superseded: string[] = []
+  const retireOlder = (versions: { id: string; processed: boolean }[], currentId: string) => {
+    for (const v of versions) if (v.id !== currentId && !v.processed) superseded.push(v.id)
+  }
   const seenThisRun = new Set<string>()
   for (const raw of items) {
     let item: NormalizedItem
@@ -170,6 +191,7 @@ export async function runSource(svc: SupabaseClient, slug: string, opts: Options
     const versions = known.get(item.externalId) ?? []
     const same = versions.find((v) => v.hash === hash)
     if (same) {
+      retireOlder(versions, same.id)
       summary.unchangedRecords++
       seenIds.push(same.id)
       if (!same.processed) toBuild.push({ recordId: same.id, item, isBackfill: same.isBackfill, firstSeenAt: same.firstSeenAt, keys })
@@ -197,18 +219,27 @@ export async function runSource(svc: SupabaseClient, slug: string, opts: Options
       await fail(item.externalId, item.payload, new Error(`store: ${error.message}`))
       continue
     }
+    retireOlder(versions, (inserted as Row).id as string)
     if (versions.length) summary.changedRecords++
     else summary.newRecords++
     toBuild.push({ recordId: (inserted as Row).id as string, item, isBackfill, firstSeenAt, keys })
   }
 
+  for (let i = 0; i < superseded.length; i += 200) {
+    await svc.from("source_records").update({ processed_at: now().toISOString() }).in("id", superseded.slice(i, i + 200))
+  }
   for (let i = 0; i < seenIds.length; i += 200) {
     await svc.from("source_records").update({ last_seen_at: now().toISOString() }).in("id", seenIds.slice(i, i + 200))
   }
 
   // 4. Candidates.
   const ctx: BuildContext = { editions: new Map() }
-  for (const b of toBuild) {
+  for (const [i, b] of toBuild.entries()) {
+    if (clock() - startedAt > budgetMs) {
+      summary.leftForNextRun = toBuild.length - i
+      note(`Stopped to stay within the time limit: ${summary.leftForNextRun} item${summary.leftForNextRun === 1 ? "" : "s"} will be checked on the next read.`)
+      break
+    }
     try {
       const result = await buildCandidate(svc, adapter.toCandidate(b.item), { id: b.recordId, isBackfill: b.isBackfill, firstSeenAt: b.firstSeenAt }, ctx)
       if (result === "created") summary.candidatesCreated++
@@ -229,7 +260,7 @@ export async function runSource(svc: SupabaseClient, slug: string, opts: Options
     summary.failuresResolved += (data ?? []).length
   }
 
-  summary.status = summary.failedRecords > 0 ? "partial" : "succeeded"
+  summary.status = summary.failedRecords > 0 || summary.leftForNextRun > 0 ? "partial" : "succeeded"
   await finish(svc, summary, sourceId, src, now(), cursorAfter)
   summary.historyComplete = (await refreshHistoryState(svc, sourceId)).complete
   return summary
@@ -237,20 +268,23 @@ export async function runSource(svc: SupabaseClient, slug: string, opts: Options
 
 /**
  * Whether the source's history import is complete: a history-mode run
- * finished, and no item that failed during history mode is unresolved.
+ * finished, no item that failed during history mode is unresolved, and every
+ * item read during history mode has been checked for candidates (a large
+ * first import can take several reads).
  * Stored on detection_sources.history_complete; the next run reads it.
  */
 export async function refreshHistoryState(svc: SupabaseClient, sourceId: string) {
-  const [{ data: runs, error: runsError }, { data: open, error: openError }] = await Promise.all([
+  const [{ data: runs, error: runsError }, { data: open, error: openError }, { data: pending, error: pendingError }] = await Promise.all([
     svc.from("ingestion_runs").select("id, status").eq("source_id", sourceId).eq("is_history_import", true),
     svc.from("ingestion_failures").select("id, run_id").eq("source_id", sourceId).is("resolved_at", null),
+    svc.from("source_records").select("id").eq("source_id", sourceId).eq("is_backfill", true).is("processed_at", null).limit(1),
   ])
-  if (runsError || openError) throw new Error(`History state: ${(runsError ?? openError)!.message}`)
+  if (runsError || openError || pendingError) throw new Error(`History state: ${(runsError ?? openError ?? pendingError)!.message}`)
   const historyRuns = (runs ?? []) as Row[]
   const historyRunIds = new Set(historyRuns.map((r) => r.id as string))
   const finished = historyRuns.some((r) => r.status === "succeeded" || r.status === "partial")
   const blocking = ((open ?? []) as Row[]).filter((f) => historyRunIds.has(f.run_id as string)).length
-  const complete = finished && blocking === 0
+  const complete = finished && blocking === 0 && (pending ?? []).length === 0
   await svc.from("detection_sources").update({ history_complete: complete }).eq("id", sourceId)
   return { complete, openHistoryFailures: blocking }
 }

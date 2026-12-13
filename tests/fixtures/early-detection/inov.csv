@@ -1,0 +1,4 @@
+vague;datepublication;thematique;projet;moto;projetresume;siren;entreprise;entrepriseresume;montantprojet;subvention;cityid;com_nom;dep_nom;reg_nom;coordinates
+Vague 13;2025-01-01;Numérique deeptech;PREDIMAINT;Maintenance prédictive par apprentissage automatique;Des modèles de machine learning anticipent les pannes des éoliennes.;934567890;WINDSENSE;WindSense conçoit des capteurs.;1500000.0;450000.0;;Nantes;;Pays de la Loire;{'geo_point': [1, 2]}
+Vague 12;2024-01-01;Santé;BIOPATCH;Pansement biosourcé;Un pansement en algues.;945678901;ALGACARE;;900000.0;300000.0;;Brest;;Bretagne;
+Vague 2;2018-01-01;Numérique;OLDAI;Intelligence artificielle;;956789012;OLDCO;;;;;;;;

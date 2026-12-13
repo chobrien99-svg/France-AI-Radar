@@ -19,7 +19,19 @@ Scores are there to sort the queue, not to decide:
 - **Evidence confidence**: how reliable the source is (an official government dataset is 90%).
 - **Founding likelihood**: not assessed in Phase 1.
 
-## First source: i-PhD laureates
+## Sources
+
+Three yearly award lists from the Ministry of Higher Education and Research, all under Licence Ouverte 2.0 (commercial reuse allowed, with attribution). Many earlier laureates are already in the Navigator database, so the connectors suggest links to existing records (by SIREN first, then by name) and never create new ones.
+
+| Source | Who wins | Candidates | Read from |
+|---|---|---|---|
+| **i-PhD** (`esr-iphd`) | PhD students and young doctors planning a deeptech startup | Projects (no company yet) | 2020 |
+| **i-Lab** (`esr-ilab`) | Deeptech projects (*en émergence*, no company yet) and young companies (*création-développement*, usually with a SIREN) | Projects or companies | 2020 |
+| **i-Nov** (`esr-inov`) | Innovation projects of existing startups and SMEs, with a France 2030 grant | Companies; the grant amount is kept as an award, never as a funding round | 2020 |
+
+i-Lab's file includes laureates' gender and e-mail addresses: neither is stored. i-Nov's published SIREN is wrong for some rows, so a SIREN match there is only a suggestion. Older editions are skipped: they are already in the Navigator and are not early signals any more.
+
+### i-PhD laureates
 
 | | |
 |---|---|
@@ -34,19 +46,21 @@ Scores are there to sort the queue, not to decide:
 - **The first read is a history import.** On Admin › Sources, click **Import history**. Every laureate found is stored, and the AI-relevant ones become candidates marked *History import*, so they are never presented as news.
 - **History mode lasts until the import is complete.** If some items can't be read, the source stays in history mode: everything it reads is still marked as history, including items that are fixed later. The import completes when every unreadable item has either been read correctly on a later run, or been dismissed with **Dismiss unreadable** (if the publisher later fixes a dismissed item in a way the Radar can't recognise, it will appear as a new find). The Sources page shows whether the import is complete.
 - **Later reads** (**Read now**, or the daily read) mark only genuinely new or changed items as new finds. A candidate from the history import whose source item changes afterwards becomes a new find too. It moves under *New finds only*, gets the *New find* badge and rises to the top: the queue is sorted by latest evidence.
-- **The daily read** runs at 02:47 UTC for sources switched on, and only if `EARLY_DETECTION_ENABLED=1` is set in Vercel. It is off by default.
+- **Automatic reads.** A job runs every night at 02:47 UTC, only if `EARLY_DETECTION_ENABLED=1` is set in Vercel (off by default). It reads each source switched on when it is due: the three award lists are yearly, so each is checked **weekly** (`checkEveryDays` in its connector). A source whose history import isn't complete is read every night until it is. Admin › Sources shows each source's schedule and next check. **Read now** always reads straight away.
+- **Large history imports.** A read stops building candidates after about 4 minutes (the server's limit is 5) and says how many items are left. Click **Read now** again, or let the nightly read finish them; they stay marked as history either way, and the history import isn't complete until they are done.
 - **Failures.** A download is tried 3 times before the read is logged as failed. Items that can't be read are listed on the Sources page and tried again on the next read. A source that keeps failing is flagged in red on both pages.
 
 ## Data and access
 
-- **Migrations:** `supabase/migrations/20261104_early_detection_foundation.sql`, `20261105_early_detection_history_state.sql` and `20261106_project_brand_links.sql`, each with a rollback in `supabase/rollbacks/`. Tests: `npm run test:db`.
+- **Migrations:** `supabase/migrations/20261104_early_detection_foundation.sql`, `20261105_early_detection_history_state.sql`, `20261106_project_brand_links.sql` and `20261214_ilab_inov_sources.sql` (registers i-Lab and i-Nov, switched off), each with a rollback in `supabase/rollbacks/`. Tests: `npm run test:db`.
 - **Access:** all 12 tables are staff-only. Row-level security is on with no policies, and the public and logged-in roles have no access, so only the server (admin pages and the daily read) can use them.
 - **Awards** are stored separately from funding rounds. A prize or grant is never an equity round.
+- **Navigator:** the connectors only *read* Navigator tables (`programs`, `program_editions`, `organizations`, `legal_entities`) to suggest matches. Everything they write goes to the staff-only tables above.
 - **Code:** `lib/connectors/` (reading sources), `lib/detection/` (relevance, candidates, review actions), `app/admin/candidates`, `app/admin/sources`.
 
 ## Adding a source
 
-1. Write a connector in `lib/connectors/` following `lib/connectors/types.ts`. It needs a stable `externalId` per item, what to store, and what to propose as a candidate.
+1. Write a connector in `lib/connectors/` following `lib/connectors/types.ts`. It needs a stable `externalId` per item, what to store, what to propose as a candidate, and how often to check (`checkEveryDays`). Opendatasoft datasets can use the helpers in `lib/connectors/ods.ts`.
 2. Register it in `lib/connectors/registry.ts`.
 3. Insert its row in `detection_sources`: owner, licence, whether commercial use is allowed, update rhythm.
 4. Add a test with a synthetic sample file, like `tests/early-detection.test.mjs`.
