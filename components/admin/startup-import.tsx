@@ -303,6 +303,12 @@ function Preview({ draft, matchedFounders, candidates, founderLinks, onLink }: {
         <Line k="Why this matters" v={p.analyst_note} />
       </Section>
 
+      <Section title="First-call preparation">
+        <Line k="What we know (verified)" v={p.known_facts} />
+        <Line k="What remains unverified" v={p.open_questions} />
+        <Line k="Questions for a first call" v={p.first_call_questions} />
+      </Section>
+
       <Section title={`Founders (${draft.founders.length})`}>
         {draft.founders.length === 0 && <Line k="Founders" v={null} />}
         {draft.founders.map((f, i) => {

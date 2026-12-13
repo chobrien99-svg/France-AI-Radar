@@ -161,3 +161,26 @@ test("the Claude Project template's own example passes the importer", () => {
   assert.deepEqual(validateDraft(out.value, vocab).errors, [])
   for (const t of vocab.terms) assert.ok(template.includes(`| ${t.label} |`), `template lists ${t.label}`)
 })
+
+test("first-call preparation lists are stored one item per line", () => {
+  const { draft, errors } = validateDraft(example, vocab)
+  assert.deepEqual(errors, [])
+  assert.equal(draft.profile.known_facts.split("\n").length, 2)
+  assert.equal(
+    draft.profile.first_call_questions.split("\n")[0],
+    "Which hospitals are running the pilots, and are they paid? | The deck names them, but nothing public confirms it.",
+  )
+
+  const d = clone()
+  d.first_call = { known_facts: "- Fact one\n\n2) Fact two", open_questions: ["Unknown", ""], questions: ["Who led the round? | No investor named."] }
+  const { draft: d2 } = validateDraft(d, vocab)
+  assert.equal(d2.profile.known_facts, "Fact one\nFact two")
+  assert.equal(d2.profile.open_questions, null)
+  assert.equal(d2.profile.first_call_questions, "Who led the round? | No investor named.")
+
+  const old = clone()
+  delete old.first_call
+  const { draft: d3, warnings } = validateDraft(old, vocab)
+  assert.equal(d3.profile.known_facts, null)
+  assert.ok(!paths(warnings).some((p) => p.startsWith("first_call")))
+})

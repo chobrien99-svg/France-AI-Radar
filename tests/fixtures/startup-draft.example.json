@@ -68,6 +68,20 @@
     "investor_brief": "Exemple Biosystèmes is a Lyon spin-off modelling the gut microbiome mechanistically to predict therapy response.\n\nIt is running paid pilots with two university hospitals and plans a seed round in 2027.",
     "analyst_note": "One of few French teams combining mechanistic biology with clinical microbiome data."
   },
+  "first_call": {
+    "known_facts": [
+      "Incorporated as a SAS in Lyon on 2025-03-14 (registry extract).",
+      "Raised €1.5M pre-seed, announced 2026-01-20 (company press release)."
+    ],
+    "open_questions": [
+      "The two hospital pilots are named only in the deck; no hospital has confirmed them.",
+      "The 'unique cohort data' claim has no size or source."
+    ],
+    "questions": [
+      { "question": "Which hospitals are running the pilots, and are they paid?", "why": "The deck names them, but nothing public confirms it." },
+      { "question": "How large is the cohort dataset, and who owns it?", "why": "The proprietary-dataset claim is unverified." }
+    ]
+  },
   "founders": [
     {
       "full_name": "Camille Exemple",
