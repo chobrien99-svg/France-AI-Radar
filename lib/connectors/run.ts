@@ -166,6 +166,13 @@ export async function runSource(svc: SupabaseClient, slug: string, opts: Options
     try { const k = adapter.looseKey?.(raw); return k ? `~${k}` : null } catch { return null }
   }
   const seenIds: string[] = []
+  // Older versions never checked for candidates (e.g. a run stopped by the time
+  // limit, then the publisher changed the item): the current version replaces
+  // them, so they are retired instead of waiting for ever.
+  const superseded: string[] = []
+  const retireOlder = (versions: { id: string; processed: boolean }[], currentId: string) => {
+    for (const v of versions) if (v.id !== currentId && !v.processed) superseded.push(v.id)
+  }
   const seenThisRun = new Set<string>()
   for (const raw of items) {
     let item: NormalizedItem
@@ -184,6 +191,7 @@ export async function runSource(svc: SupabaseClient, slug: string, opts: Options
     const versions = known.get(item.externalId) ?? []
     const same = versions.find((v) => v.hash === hash)
     if (same) {
+      retireOlder(versions, same.id)
       summary.unchangedRecords++
       seenIds.push(same.id)
       if (!same.processed) toBuild.push({ recordId: same.id, item, isBackfill: same.isBackfill, firstSeenAt: same.firstSeenAt, keys })
@@ -211,11 +219,15 @@ export async function runSource(svc: SupabaseClient, slug: string, opts: Options
       await fail(item.externalId, item.payload, new Error(`store: ${error.message}`))
       continue
     }
+    retireOlder(versions, (inserted as Row).id as string)
     if (versions.length) summary.changedRecords++
     else summary.newRecords++
     toBuild.push({ recordId: (inserted as Row).id as string, item, isBackfill, firstSeenAt, keys })
   }
 
+  for (let i = 0; i < superseded.length; i += 200) {
+    await svc.from("source_records").update({ processed_at: now().toISOString() }).in("id", superseded.slice(i, i + 200))
+  }
   for (let i = 0; i < seenIds.length; i += 200) {
     await svc.from("source_records").update({ last_seen_at: now().toISOString() }).in("id", seenIds.slice(i, i + 200))
   }

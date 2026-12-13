@@ -170,3 +170,23 @@ test("CSV reader handles the raw-field exports", () => {
   assert.equal(rows[0].vague, "Vague 13")
   assert.equal(rows[0].coordinates, "{'geo_point': [1, 2]}")
 })
+
+test("a corrected grant amount updates the award", async () => {
+  const db = fakeSupabase(seed(), { rpc })
+  await runSource(db.client, "esr-inov", { kind: "backfill", fetchImpl: serve(INOV), sleep: noSleep })
+  await runSource(db.client, "esr-inov", { kind: "cron", fetchImpl: serve(INOV.replace("450000.0", "600000.0")), sleep: noSleep })
+  assert.equal(db.tables.awards.find((a) => a.program_name === "i-Nov").amount, 600000)
+})
+
+test("a version left unchecked by a stopped run is retired when the publisher changes the item", async () => {
+  const db = fakeSupabase(seed(), { rpc })
+  let t = 0
+  const clock = () => (t += 1000)
+  const first = await runSource(db.client, "esr-inov", { kind: "backfill", fetchImpl: serve(INOV), sleep: noSleep, clock, budgetMs: 500 })
+  assert.equal(first.leftForNextRun, 2, "stopped before checking anything")
+  const changed = INOV.replace("Des modèles de machine learning", "Des modèles d'apprentissage automatique")
+  const second = await runSource(db.client, "esr-inov", { kind: "cron", fetchImpl: serve(changed), sleep: noSleep })
+  assert.equal(second.leftForNextRun, 0)
+  assert.equal(second.historyComplete, true, "the old, unchecked version no longer blocks the history import")
+  assert.ok(db.tables.source_records.every((r) => r.processed_at))
+})

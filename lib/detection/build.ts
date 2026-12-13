@@ -74,7 +74,10 @@ export async function buildCandidate(
         must(await svc.from("projects").update({ name: draft.project.name, summary: draft.project.summary, sector: draft.project.sector })
           .eq("id", existing.project_id as string), "Project text")
         if (draft.award) {
-          must(await svc.from("awards").update({ category: draft.award.category, edition_year: draft.award.editionYear, source_record_id: record.id })
+          must(await svc.from("awards").update({
+            category: draft.award.category, edition_year: draft.award.editionYear, source_record_id: record.id,
+            amount: draft.award.amountEur ?? null, currency: draft.award.amountEur ? "EUR" : null,
+          })
             .eq("recipient_project_id", existing.project_id as string).eq("program_name", draft.award.programName), "Award")
         }
       }
