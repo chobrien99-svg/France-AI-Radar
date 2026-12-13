@@ -251,7 +251,7 @@ export default async function StartupProfilePage({
             <div className="r2-stat"><b>{relativeDate(lastSignal)}</b><span>Last signal</span></div>
             <div className="r2-stat" title={`${readiness.meaning} ${readiness.action}`}>
               <b>{readiness.label}</b>
-              <span><Link href="/how-it-works#readiness" style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 2 }}>Readiness</Link></span>
+              <span><Link href="/product#readiness" style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 2 }}>Readiness</Link></span>
             </div>
             {profileData?.est_next_raise && (
               <div className="r2-stat"><b><BlurredText blur={blurPremium}>{profileData.est_next_raise}</BlurredText></b><span>Est. next raise</span></div>
@@ -366,7 +366,7 @@ function SampleBanner({ signedIn, slug, publicNow }: { signedIn: boolean; slug: 
           ) : (
             <Link href={`/auth/signup?next=${encodeURIComponent(`/startup/${slug}`)}`}>Create a free {FREE_TIER_LABEL} account</Link>
           )}
-          <Link href="/how-it-works">How a briefing is made</Link>
+          <Link href="/product">How a briefing is made</Link>
         </span>
       </div>
     </div>

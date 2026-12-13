@@ -12,7 +12,7 @@ const TIER_LABEL: Record<string, string> = {
 export async function AppNav({
   activePage,
 }: {
-  activePage?: "home" | "how" | "start" | "database" | "pricing" | "account"
+  activePage?: "home" | "product" | "start" | "database" | "pricing" | "account"
 }) {
   const supabase = await createClient()
   const {
@@ -67,8 +67,8 @@ export async function AppNav({
           <Link href="/" className={navLink("home")}>
             Home
           </Link>
-          <Link href="/how-it-works" className={navLink("how")}>
-            How it works
+          <Link href="/product" className={navLink("product")}>
+            Product
           </Link>
           <Link href="/database" className={navLink("database")}>
             Database

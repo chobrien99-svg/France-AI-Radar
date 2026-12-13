@@ -119,7 +119,7 @@ export default function SignupPage() {
           <p className="mt-6 text-[13px] text-muted-foreground">
             Prefer a guided tour?{" "}
             <Link href="/walkthrough?from=signup_page" className="text-primary hover:underline">Book a 10-minute Radar walkthrough</Link>
-            {" "}· <Link href="/how-it-works" className="text-primary hover:underline">How it works</Link>
+            {" "}· <Link href="/product" className="text-primary hover:underline">How it works</Link>
           </p>
         </div>
 

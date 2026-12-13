@@ -164,7 +164,7 @@ export default async function LandingPage() {
               <p>
                 We detect an early signal, investigate the company and its founders, and assemble a researched brief:
                 what is verified, what isn&apos;t, and what to ask. Then we keep tracking it.{" "}
-                <Link href="/how-it-works" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>See the five steps</Link>
+                <Link href="/product" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>See the five steps</Link>
               </p>
             </div>
             <div className="lp-cols">

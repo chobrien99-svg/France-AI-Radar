@@ -80,7 +80,7 @@ export default async function SampleBriefPage() {
 
       <div className="r2-hero">
         <div className="page-container r2-hero-in">
-          <Link href="/how-it-works" className="r2-back">How a briefing is made</Link>
+          <Link href="/product" className="r2-back">How a briefing is made</Link>
           <div className="r2-ph" style={{ gridTemplateColumns: "auto minmax(0, 1fr)" }}>
             <Monogram name={venture.name} tone={toneFor(venture.slug)} size="xl" imageUrl={(venture as unknown as { logo_url?: string | null }).logo_url} />
             <div style={{ minWidth: 0 }}>

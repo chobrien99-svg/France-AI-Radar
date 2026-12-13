@@ -16,7 +16,9 @@ Track 1 (Onboarding & Marketing), P0. Written 13 December 2026 in answer to the 
 | Journey | 1 landing → 2 public sample → 3 choice (Reader / walkthrough / Enterprise) → 4 registration → 5 guided activation → 6 booking calendar | 1 `/` · 2 `/sample-brief` · 3 `NextStepChoice` at the end of the sample (and homepage CTA) · 4 existing signup, now landing on `/start` · 5 `/start`: strongest approved samples (Reader opens them in full), walkthrough, plans · 6 `BookingCalendar`: the hosts' scheduling pages embedded on `/start` and `/walkthrough`. Enterprise enquiries: `/walkthrough?topic=enterprise`. |
 | Founder qualification | Not on public pages. | Removed from How it works; kept as one questionnaire question to test interest. |
 
-Still open: booking provider and the two scheduling links; which profiles to approve as samples; route name (`/how-it-works` vs `/product`); whether the public sample should be indexed; the notification address.
+Also decided: the product page lives at `/product` (`/how-it-works` redirects there), and the public sample is never indexed (robots meta and an `X-Robots-Tag: noindex` header).
+
+Still open: booking provider and the two scheduling links; which profiles to approve as samples; the notification address.
 
 The snapshot approach in section 5 was not built: with a rotating, editor-approved pool, the public route renders the live approved profile through an allowlist of sections instead. A snapshot can still be added if editors want to freeze what is shown.
 
@@ -28,7 +30,7 @@ The specification arrived after the first four priorities had been partly built.
 
 | Built | Where | Fits the spec? | Needs approval? |
 |---|---|---|---|
-| Product explanation page: positioning, 5-step workflow, live excerpts from the showcase brief, product layers, signal-strength scale, readiness ladder, "alongside discovery platforms" | `app/how-it-works/page.tsx` | Covers spec sections 1, 3, 4 and 7 in part. Becomes `/product` (section 2 below). | Copy, yes |
+| Product explanation page: positioning, 5-step workflow, live excerpts from the showcase brief, product layers, signal-strength scale, readiness ladder, "alongside discovery platforms" | `app/product/page.tsx` | Covers spec sections 1, 3, 4 and 7 in part. Becomes `/product` (section 2 below). | Copy, yes |
 | Signal strength shown on every timeline entry (1–5 meter + label + "why it matters to an investor") and a "Readiness" stage on each profile (Early signal → Building evidence → First-call ready) | `lib/signal-strength.ts`, `components/radar/strength-meter.tsx`, `app/startup/[slug]/page.tsx` | Priority 4. Out of the product-page spec, but uses scores already stored; no scoring change. | Yes: visible change on every profile |
 | First-call preparation section on profiles (What we know / What remains unverified / Questions for a first call), edited in Admin | `components/radar/first-call.tsx`, admin form and save routes, 3 new columns | Matches spec "Outstanding questions, where applicable" | **Yes: database change** |
 | Showcase flag: an editor marks one published profile; `/sample-brief` points to it; **signed-in accounts without a plan can read it in full** | `lib/showcase.ts`, admin checkbox, `app/startup/[slug]/page.tsx` | Partly. The spec wants the sample readable **without an account**, through a separate snapshot route, and no change to profile-route entitlements. See section 5. | **Yes: entitlement + database change.** Recommend replacing. |
@@ -57,7 +59,7 @@ header (name, sector, city, description, tags, stage, founded, signal count, las
 
 ## 2. Proposed route and navigation
 
-- **`/product`**: the product page, built from the current `/how-it-works` and restructured into the spec's 11 sections. `/how-it-works` redirects to it.
+- **`/product`**: the product page, built from the current `/product` and restructured into the spec's 11 sections. `/product` redirects to it.
 - **`/product/sample-briefing`**: the public sample (no account). `/sample-brief` redirects to it.
 - **`/walkthrough`**: booking (already built).
 - Nav: Home · **Product** · Database · Pricing. Logged-out primary button: "Free account" (already built) or "Explore a sample briefing" (decide).
@@ -113,7 +115,7 @@ Cost: one migration (the table, RLS on, no policies), one admin button, one rout
 ## 6. File-level implementation plan
 
 **Phase 1: product page.**
-`app/product/page.tsx` (new; replaces `app/how-it-works/page.tsx`, which becomes a redirect), `components/product/*.tsx` (section 4), `lib/product-content.ts`, `components/app-nav.tsx` ("Product"), `app/page.tsx` (CTAs to `/product`), metadata and Open Graph image `app/product/opengraph-image.tsx`.
+`app/product/page.tsx` (new; replaces `app/product/page.tsx`, which becomes a redirect), `components/product/*.tsx` (section 4), `lib/product-content.ts`, `components/app-nav.tsx` ("Product"), `app/page.tsx` (CTAs to `/product`), metadata and Open Graph image `app/product/opengraph-image.tsx`.
 
 **Phase 2: public briefing.**
 Move briefing sections to `components/radar/briefing/*` (no visual change, verified by screenshot comparison); `supabase/migrations/…_public_sample_briefing.sql` + rollback; `lib/public-sample.ts` (build snapshot from approved fields, load snapshot); admin button on the startup edit page and `app/api/admin/startups/[id]/public-sample/route.ts`; `app/product/sample-briefing/page.tsx`; tests for the snapshot builder (excluded fields never copied) and for anonymous access.

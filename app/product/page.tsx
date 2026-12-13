@@ -14,8 +14,10 @@ import { WALKTHROUGH_LABEL, bookingHref } from "@/lib/walkthrough"
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "How it works · France AI Radar",
+  title: "France AI Radar | Early-Stage French AI Startup Intelligence",
   description: POSITIONING,
+  alternates: { canonical: "/product" },
+  openGraph: { title: "France AI Radar | Early-Stage French AI Startup Intelligence", description: POSITIONING, url: "/product" },
 }
 
 const WORKFLOW = [
@@ -90,12 +92,12 @@ async function loadExcerpt(): Promise<Excerpt | null> {
   }
 }
 
-export default async function HowItWorksPage() {
+export default async function ProductPage() {
   const ex = await loadExcerpt()
 
   return (
     <div className="min-h-screen bg-background">
-      <AppNav activePage="how" />
+      <AppNav activePage="product" />
 
       {/* ---------------- Hero ---------------- */}
       <div className="r2-hero">
