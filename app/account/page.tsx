@@ -129,7 +129,7 @@ export default async function AccountPage() {
           <div>
             <p className="text-[13px] font-semibold text-foreground">{WALKTHROUGH_LABEL}</p>
             <p className="text-[12px] text-muted-foreground">
-              Pick a slot with Chris or Helen: how to read a brief, set alerts and use the Radar alongside your other tools.{" "}
+              Pick a slot with Chris O&apos;Brien: how to read a brief, set alerts and use the Radar alongside your other tools.{" "}
               <Link href="/start" className="text-primary hover:underline">See strong sample briefings</Link>
             </p>
           </div>

@@ -90,7 +90,7 @@ export default async function StartPage() {
         <section className="r2-sec">
           <div className="r2-sec-h">2 · {WALKTHROUGH_LABEL}</div>
           <p className="r2-note" style={{ marginTop: -8, marginBottom: 18 }}>
-            Ten minutes with Chris or Helen: how to read a briefing, set alerts, and use the Radar alongside your other tools.
+            Ten minutes with Chris O’Brien: how to read a briefing, set alerts, and use the Radar alongside your other tools.
           </p>
           {hosts.length > 0 ? (
             <BookingCalendar hosts={hosts} location="start" />

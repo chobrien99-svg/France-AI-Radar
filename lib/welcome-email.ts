@@ -63,7 +63,7 @@ export async function sendWelcomeEmailOnce(user: WelcomeUser) {
         {
           heading: "Book a 10-minute Radar walkthrough",
           url: `${SITE_URL}/walkthrough?from=welcome_email`,
-          lines: ["Pick a slot with Chris or Helen. We show you how to use the Radar, and we'd like to hear how it could fit the way you find companies."],
+          lines: ["Pick a slot with Chris O'Brien. We show you how to use the Radar, and we'd like to hear how it could fit the way you find companies."],
         },
       ],
       afterSections: ["When you're ready, Explorer and Professional plans open the database, every briefing and alerts:"],

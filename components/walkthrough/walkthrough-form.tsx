@@ -84,14 +84,6 @@ export function WalkthroughForm({ requestMode, enterprise = false, source, defau
       {requestMode && !enterprise && (
         <>
           <div>
-            <label className="f" htmlFor="wt-host">Who would you like to talk to?</label>
-            <select id="wt-host" name="host" defaultValue="either">
-              <option value="either">Either</option>
-              <option value="chris">Chris O’Brien</option>
-              <option value="helen">Helen O’Reilly-Durand</option>
-            </select>
-          </div>
-          <div>
             <label className="f" htmlFor="wt-avail">When suits you? <span className="hint">(days, times, time zone)</span></label>
             <input id="wt-avail" name="availability" type="text" required placeholder="e.g. Tue or Thu mornings, Paris time" />
           </div>
