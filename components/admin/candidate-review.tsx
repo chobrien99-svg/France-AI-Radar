@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { STATE_LABELS, type State } from "@/lib/detection/review"
+import { FOUNDER_STAGES, FOUNDER_STAGE_HINTS, FOUNDER_STAGE_LABELS, STATE_LABELS, type FounderStage, type State } from "@/lib/detection/review"
 
 export type Subject = {
   id: string
@@ -243,5 +243,69 @@ export function SubjectDecisions({ candidateId, subjects }: { candidateId: strin
         )
       })}
     </ul>
+  )
+}
+
+/** Founders to watch (staff only): place the candidate on a founder stage, with the evidence behind it. */
+export function FounderStageForm({ candidateId, stage, canWatch }: { candidateId: string; stage: FounderStage | null; canWatch: boolean }) {
+  const router = useRouter()
+  const [to, setTo] = useState<FounderStage | null>(null)
+  const [reason, setReason] = useState("")
+  const [aiConfirmed, setAiConfirmed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function submit(next: FounderStage | null) {
+    setBusy(true)
+    setError(null)
+    const err = await post(candidateId, { action: "stage", stage: next, reason: reason || null, ai_confirmed: next ? aiConfirmed : false })
+    setBusy(false)
+    if (err) return setError(err)
+    setTo(null)
+    setReason("")
+    setAiConfirmed(false)
+    router.refresh()
+  }
+
+  if (!canWatch && !stage) {
+    return <p className="text-[12px] text-muted-foreground">Reopen this candidate to add it to Founders to watch.</p>
+  }
+
+  return (
+    <div className="data-card space-y-3 p-4">
+      <p className="text-[12px] text-muted-foreground">
+        Current stage: <span className="font-semibold text-foreground">{stage ? FOUNDER_STAGE_LABELS[stage] : "not on the watch list"}</span>.
+        Staff only: nothing here is shown to subscribers.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {FOUNDER_STAGES.filter((s) => s !== stage).map((s) => (
+          <Button key={s} size="sm" variant={to === s ? "default" : "outline"} onClick={() => setTo(to === s ? null : s)} disabled={busy || !canWatch} title={FOUNDER_STAGE_HINTS[s]}>
+            {FOUNDER_STAGE_LABELS[s]}
+          </Button>
+        ))}
+      </div>
+      {to && (
+        <div className="space-y-2">
+          <p className="text-[12px] text-muted-foreground">{FOUNDER_STAGE_HINTS[to]}.</p>
+          <div>
+            <label className="text-[12px] text-muted-foreground">Evidence for this stage (required, kept in the history). Public facts only: no personal details from LinkedIn.</label>
+            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder="e.g. i-Lab creation prize 2026; product website live" />
+          </div>
+          <label className="flex items-center gap-2 text-[12px] text-foreground">
+            <input type="checkbox" className="h-4 w-4 accent-primary" checked={aiConfirmed} onChange={(e) => setAiConfirmed(e.target.checked)} />
+            The project is AI-focused
+          </label>
+          <Button size="sm" disabled={busy || !reason.trim() || !aiConfirmed} onClick={() => submit(to)}>
+            {busy ? "Saving…" : `Set stage: ${FOUNDER_STAGE_LABELS[to]}`}
+          </Button>
+        </div>
+      )}
+      {stage && !to && (
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => submit(null)}>
+          {busy ? "Saving…" : "Remove from Founders to watch"}
+        </Button>
+      )}
+      {error && <p className="text-[12px] text-destructive">{error}</p>}
+    </div>
   )
 }

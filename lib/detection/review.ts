@@ -312,3 +312,61 @@ export async function updateProjectDetails(svc: SupabaseClient, candidateId: str
   })
   return { changed }
 }
+
+// ------------------------------------------------------------------
+// Founders to watch (staff only): where a person behind a candidate is on
+// the road to founding. Set only by an editor, always with a reason, and
+// only for AI-focused projects. Every change goes to the audit trail.
+// ------------------------------------------------------------------
+
+export const FOUNDER_STAGES = ["on_radar", "exploring", "building", "registered", "cooling"] as const
+export type FounderStage = (typeof FOUNDER_STAGES)[number]
+
+export const FOUNDER_STAGE_LABELS: Record<FounderStage, string> = {
+  on_radar: "1. On the radar",
+  exploring: "2. Exploring",
+  building: "3. Building",
+  registered: "4. Registered",
+  cooling: "Cooling",
+}
+
+export const FOUNDER_STAGE_HINTS: Record<FounderStage, string> = {
+  on_radar: "Fundable AI research; no sign of company intent yet",
+  exploring: "Public sign of testing a venture: award, incubator, pitch competition",
+  building: "Working on it full time, company not registered yet",
+  registered: "A company exists with them as an officer",
+  cooling: "Evidence has gone quiet or points away from founding",
+}
+
+/** Candidates that can't be on the watch list. */
+const NO_STAGE_STATES: State[] = ["rejected", "merged"]
+
+export async function setFounderStage(
+  svc: SupabaseClient,
+  candidateId: string,
+  stage: string | null,
+  actorId: string,
+  opts: { reason?: string | null; aiConfirmed?: boolean } = {},
+) {
+  if (stage !== null && !FOUNDER_STAGES.includes(stage as FounderStage)) throw new ReviewError("Unknown stage")
+  const c = must(await svc.from("detection_candidates").select("id, state, founder_stage").eq("id", candidateId).maybeSingle(), "Candidate") as Row | null
+  if (!c) throw new ReviewError("Candidate not found")
+  const from = (c.founder_stage ?? null) as FounderStage | null
+  if (from === stage) throw new ReviewError(stage ? `Already at ${FOUNDER_STAGE_LABELS[stage as FounderStage]}` : "Not on the watch list")
+
+  const reason = (opts.reason ?? "").trim()
+  if (stage !== null) {
+    if (NO_STAGE_STATES.includes(c.state as State)) throw new ReviewError(`A ${STATE_LABELS[c.state as State].toLowerCase()} candidate can't be on the watch list. Reopen it first.`)
+    if (!opts.aiConfirmed) throw new ReviewError("Founders to watch is for AI-focused projects only. Confirm the project is AI-focused.")
+    if (!reason) throw new ReviewError("Say what evidence supports this stage")
+  }
+
+  const now = new Date().toISOString()
+  must(await svc.from("detection_candidates").update({ founder_stage: stage, founder_stage_at: stage ? now : null }).eq("id", candidateId), "Stage update")
+  await log(svc, {
+    candidate_id: candidateId, actor_id: actorId, action: "stage_changed",
+    note: reason ? reason.slice(0, 4000) : null,
+    details: { from_stage: from, to_stage: stage, ...(stage ? { ai_confirmed: true } : {}) },
+  })
+  return { from, to: stage }
+}
