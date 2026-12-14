@@ -383,6 +383,16 @@ test("the nightly run reads INPI only every INPI_INTERVAL_DAYS (default 7)", asy
   assert.ok(calls.inpi.length >= 2)
 })
 
+test("the INPI login is sent without stray spaces or line breaks", async () => {
+  process.env.INPI_MONITORING = "on"
+  process.env.INPI_USERNAME = " inpi-user\n"
+  process.env.INPI_PASSWORD = "inpi-secret \n"
+  const db = seed()
+  const summary = await runMonitoring(db.client, { kind: "manual", organizationId: ORG, deadline: Date.now() + 60_000 })
+  assert.ok(!summary.errors.some((e) => e.startsWith("INPI")))
+  assert.ok(calls.inpi.includes("/api/sso/login"))
+})
+
 test("a refused INPI login is reported once and the other sources still run", async () => {
   process.env.INPI_MONITORING = "on"
   inpiLoginStatus = 401

@@ -46,7 +46,8 @@ async function requestToken(): Promise<string> {
   const res = await fetch(`${API}/sso/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ username: process.env.INPI_USERNAME, password: process.env.INPI_PASSWORD }),
+    // Trimmed: a value pasted into Vercel often carries a stray space or line break.
+    body: JSON.stringify({ username: process.env.INPI_USERNAME?.trim(), password: process.env.INPI_PASSWORD?.trim() }),
     signal: AbortSignal.timeout(15_000),
     cache: "no-store",
   })
