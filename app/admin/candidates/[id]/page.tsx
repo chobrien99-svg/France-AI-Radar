@@ -2,8 +2,8 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { requireAdmin } from "@/lib/admin"
 import { createServiceClient } from "@/lib/supabase/server"
-import { STATE_LABELS, TRANSITIONS, type State } from "@/lib/detection/review"
-import { CandidateActions, ProjectDetailsForm, SubjectDecisions, type Subject } from "@/components/admin/candidate-review"
+import { FOUNDER_STAGE_LABELS, STATE_LABELS, TRANSITIONS, type FounderStage, type State } from "@/lib/detection/review"
+import { CandidateActions, FounderStageForm, ProjectDetailsForm, SubjectDecisions, type Subject } from "@/components/admin/candidate-review"
 
 type Row = Record<string, unknown>
 
@@ -52,6 +52,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
         <span className="text-[12px] uppercase tracking-wide text-muted-foreground">{cand.kind === "project" ? "Pre-company project" : String(cand.kind)}</span>
         <span className="bg-secondary px-2 py-0.5 text-[12px] font-medium text-foreground">{STATE_LABELS[state]}</span>
         {cand.is_backfill ? <span className="text-[12px] text-muted-foreground">History import</span> : null}
+        {cand.founder_stage ? <span className="bg-primary/10 px-2 py-0.5 text-[12px] font-medium text-primary">Founders to watch: {FOUNDER_STAGE_LABELS[cand.founder_stage as FounderStage]}</span> : null}
       </div>
       <p className="mt-2 text-[13px] text-foreground">{cand.why_surfaced as string}</p>
       {org ? <p className="mt-1 text-[13px]">Company: <Link className="underline" href={`/startup/${(org as Row).slug}`}>{(org as Row).name as string}</Link></p> : null}
@@ -66,6 +67,10 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
 
       <Section title="Decision">
         <CandidateActions id={id} state={state} allowed={TRANSITIONS[state]} />
+      </Section>
+
+      <Section title="Founders to watch">
+        <FounderStageForm candidateId={id} stage={(cand.founder_stage as FounderStage | null) ?? null} canWatch={!["rejected", "merged"].includes(state)} />
       </Section>
 
       {proj && (
@@ -144,6 +149,11 @@ function describe(e: Row) {
     case "merge_received": return "another candidate merged in"
     case "note": return "note"
     case "details_updated": return "brand, website or LinkedIn updated"
+    case "stage_changed": {
+      const d = (e.details ?? {}) as Row
+      const label = (v: unknown) => (v ? FOUNDER_STAGE_LABELS[v as FounderStage] ?? String(v) : "not watched")
+      return `Founders to watch: ${label(d.from_stage)} → ${label(d.to_stage)}`
+    }
     default: return String(e.action)
   }
 }

@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { requireAdmin } from "@/lib/admin"
 import { createServiceClient } from "@/lib/supabase/server"
-import { STATES, STATE_LABELS, type State } from "@/lib/detection/review"
+import { FOUNDER_STAGES, FOUNDER_STAGE_HINTS, FOUNDER_STAGE_LABELS, STATES, STATE_LABELS, type FounderStage, type State } from "@/lib/detection/review"
 
 type Row = Record<string, unknown>
 
@@ -11,10 +11,12 @@ const HISTORY = [
   { value: "history", label: "History import only" },
 ] as const
 
-export default async function CandidatesPage({ searchParams }: { searchParams: Promise<{ state?: string; history?: string; year?: string }> }) {
+export default async function CandidatesPage({ searchParams }: { searchParams: Promise<{ state?: string; history?: string; year?: string; watch?: string }> }) {
   await requireAdmin()
   const params = await searchParams
   const state: State = STATES.includes(params.state as State) ? (params.state as State) : "new"
+  // Founders to watch: "all" or one stage. Shown instead of the state queues.
+  const watch = params.watch === "all" || FOUNDER_STAGES.includes(params.watch as FounderStage) ? params.watch! : null
   const history = HISTORY.some((h) => h.value === params.history) ? params.history! : "all"
   const svc = await createServiceClient()
 
@@ -37,30 +39,42 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
   const yearIds = yearProjects === null ? null : yearProjects.length ? yearProjects : ["00000000-0000-0000-0000-000000000000"]
 
   let query = svc.from("detection_candidates")
-    .select("id, kind, title, summary, why_surfaced, ai_relevance, ai_terms, is_backfill, created_at, last_evidence_at, project_id, projects(brand_name), candidate_subjects(role, proposed_name, status)")
-    .eq("state", state)
+    .select("id, kind, title, summary, why_surfaced, ai_relevance, ai_terms, is_backfill, created_at, last_evidence_at, project_id, founder_stage, founder_stage_at, projects(brand_name), candidate_subjects(role, proposed_name, status)")
+  if (watch === "all") query = query.not("founder_stage", "is", null)
+  else if (watch) query = query.eq("founder_stage", watch)
+  else query = query.eq("state", state)
+  query = (watch
+    // Most recent stage change first.
+    ? query.order("founder_stage_at", { ascending: false, nullsFirst: false })
     // Latest evidence first, so a changed item resurfaces above older imports.
-    .order("last_evidence_at", { ascending: false, nullsFirst: false })
+    : query.order("last_evidence_at", { ascending: false, nullsFirst: false }))
     .order("created_at", { ascending: false })
     .limit(200)
   if (history === "new") query = query.eq("is_backfill", false)
   if (history === "history") query = query.eq("is_backfill", true)
   if (yearIds) query = query.in("project_id", yearIds)
 
-  const [{ data: rows, error }, counts, { data: sources }] = await Promise.all([
+  const [{ data: rows, error }, counts, stageCounts, { data: sources }] = await Promise.all([
     query,
     Promise.all(STATES.map(async (s) => {
       let q = svc.from("detection_candidates").select("id", { count: "exact", head: true }).eq("state", s)
       if (yearIds) q = q.in("project_id", yearIds)
       return [s, (await q).count ?? 0] as const
     })),
+    Promise.all(FOUNDER_STAGES.map(async (s) => {
+      let q = svc.from("detection_candidates").select("id", { count: "exact", head: true }).eq("founder_stage", s)
+      if (yearIds) q = q.in("project_id", yearIds)
+      return [s, (await q).count ?? 0] as const
+    })),
     svc.from("detection_sources").select("name, enabled, last_run_at, last_success_at, consecutive_failures"),
   ])
   const countBy = Object.fromEntries(counts) as Record<State, number>
+  const stageCountBy = Object.fromEntries(stageCounts) as Record<FounderStage, number>
+  const watchTotal = Object.values(stageCountBy).reduce((a, b) => a + b, 0)
   const failing = ((sources ?? []) as Row[]).filter((s) => Number(s.consecutive_failures) > 0)
 
-  const href = (s: string, h = history, y: number | null = year) =>
-    `/admin/candidates?state=${s}${h !== "all" ? `&history=${h}` : ""}${y !== null ? `&year=${y}` : ""}`
+  const href = (s: string, h = history, y: number | null = year, w: string | null = watch) =>
+    `/admin/candidates?${w ? `watch=${w}` : `state=${s}`}${h !== "all" ? `&history=${h}` : ""}${y !== null ? `&year=${y}` : ""}`
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -82,12 +96,27 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
 
       <div className="mb-3 flex flex-wrap gap-1 border-b border-border">
         {STATES.map((s) => (
-          <Link key={s} href={href(s)}
-            className={`border-b-2 px-3 py-2 text-[13px] font-medium ${state === s ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          <Link key={s} href={href(s, history, year, null)}
+            className={`border-b-2 px-3 py-2 text-[13px] font-medium ${!watch && state === s ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             {STATE_LABELS[s]}{countBy[s] ? ` (${countBy[s]})` : ""}
           </Link>
         ))}
+        <Link href={href(state, history, year, "all")}
+          className={`border-b-2 px-3 py-2 text-[13px] font-medium ${watch ? "border-primary text-foreground" : "border-transparent text-primary hover:text-foreground"}`}>
+          Founders to watch{watchTotal ? ` (${watchTotal})` : ""}
+        </Link>
       </div>
+      {watch && (
+        <div className="mb-2 flex flex-wrap gap-3 text-[12px]">
+          <Link href={href(state, history, year, "all")} className={watch === "all" ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}>All stages</Link>
+          {FOUNDER_STAGES.map((s) => (
+            <Link key={s} href={href(state, history, year, s)} title={FOUNDER_STAGE_HINTS[s]}
+              className={watch === s ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}>
+              {FOUNDER_STAGE_LABELS[s]}{stageCountBy[s] ? ` (${stageCountBy[s]})` : ""}
+            </Link>
+          ))}
+        </div>
+      )}
       <div className="mb-2 flex flex-wrap gap-3 text-[12px]">
         {HISTORY.map((h) => (
           <Link key={h.value} href={href(state, h.value)} className={history === h.value ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}>
@@ -111,7 +140,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
         </p>
       ) : (rows ?? []).length === 0 ? (
         <p className="text-[13px] text-muted-foreground">
-          {year !== null ? `Nothing here for ${year}.` : state === "new" ? "Nothing new. Candidates appear here after a source is read (Admin › Sources)." : "Nothing here."}
+          {watch ? "No one at this stage yet. Open a candidate and set its stage under Founders to watch." : year !== null ? `Nothing here for ${year}.` : state === "new" ? "Nothing new. Candidates appear here after a source is read (Admin › Sources)." : "Nothing here."}
         </p>
       ) : (
         <ul className="space-y-2">
@@ -133,6 +162,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
                     {c.project_id && editionByProject.get(c.project_id as string) ? (
                       <span className="bg-secondary px-1.5 text-[11px] font-medium text-foreground">{editionByProject.get(c.project_id as string)}</span>
                     ) : null}
+                    {c.founder_stage ? <span className="bg-primary/10 px-1.5 text-[11px] font-medium text-primary">{FOUNDER_STAGE_LABELS[c.founder_stage as FounderStage]}</span> : null}
                     {c.is_backfill ? <span className="bg-secondary px-1.5 text-[11px] text-muted-foreground">History import</span> : <span className="bg-primary/10 px-1.5 text-[11px] text-primary">New find</span>}
                   </div>
                   <p className="mt-1 text-[12px] text-muted-foreground">

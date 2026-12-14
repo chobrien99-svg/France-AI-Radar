@@ -522,3 +522,41 @@ test("brand name, website and LinkedIn: cleaned up, validated, private, and reco
 
   assert.equal(snapshot(t), before, "nothing public written")
 })
+
+test("founders to watch: editor-only stages need evidence and an AI focus, are reversible and audited, and write nothing public", async () => {
+  const { setFounderStage, changeState, ReviewError } = await import("@/lib/detection/review")
+  const db = fakeSupabase(seed(), { rpc })
+  await runSource(db.client, "esr-iphd", { kind: "manual", fetchImpl: serve(CSV).fetchImpl, sleep: noSleep })
+  const before = snapshot(db.tables)
+  const t = db.tables
+  const editor = "admin-1"
+  const cand = t.detection_candidates.find((c) => c.title === "NEUROSEG")
+  cand.state = "watching"
+
+  await assert.rejects(setFounderStage(db.client, cand.id, "dreaming", editor, { reason: "x", aiConfirmed: true }), /Unknown stage/)
+  await assert.rejects(setFounderStage(db.client, cand.id, "building", editor, { reason: "i-Lab creation prize" }), /AI-focused/)
+  await assert.rejects(setFounderStage(db.client, cand.id, "building", editor, { reason: "  ", aiConfirmed: true }), /evidence/)
+  await assert.rejects(setFounderStage(db.client, cand.id, null, editor), /Not on the watch list/)
+
+  await setFounderStage(db.client, cand.id, "exploring", editor, { reason: "i-PhD Grand Prix 2025", aiConfirmed: true })
+  assert.equal(cand.founder_stage, "exploring")
+  assert.ok(cand.founder_stage_at)
+  await assert.rejects(setFounderStage(db.client, cand.id, "exploring", editor, { reason: "again", aiConfirmed: true }), ReviewError)
+  await setFounderStage(db.client, cand.id, "cooling", editor, { reason: "No new evidence in 12 months", aiConfirmed: true })
+  await setFounderStage(db.client, cand.id, null, editor)
+  assert.deepEqual([cand.founder_stage, cand.founder_stage_at], [null, null])
+
+  const stageEvents = t.candidate_events.filter((e) => e.candidate_id === cand.id && e.action === "stage_changed")
+  assert.deepEqual(stageEvents.map((e) => [e.details.from_stage, e.details.to_stage]), [[null, "exploring"], ["exploring", "cooling"], ["cooling", null]])
+  assert.equal(stageEvents[0].note, "i-PhD Grand Prix 2025")
+  assert.equal(stageEvents[0].actor_id, editor)
+  assert.equal(cand.state, "watching", "a stage never changes the review state")
+
+  await setFounderStage(db.client, cand.id, "building", editor, { reason: "i-Lab creation prize 2026", aiConfirmed: true })
+  await changeState(db.client, cand.id, "rejected", editor)
+  assert.deepEqual([cand.founder_stage, cand.founder_stage_at], [null, null], "rejecting removes the stage")
+  const last = t.candidate_events.filter((e) => e.candidate_id === cand.id && e.action === "stage_changed").at(-1)
+  assert.deepEqual([last.details.from_stage, last.details.to_stage], ["building", null])
+  await assert.rejects(setFounderStage(db.client, cand.id, "building", editor, { reason: "x", aiConfirmed: true }), /Reopen it first/)
+  assert.equal(snapshot(db.tables), before, "stages never write to public tables")
+})
