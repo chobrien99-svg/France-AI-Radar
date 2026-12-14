@@ -33,6 +33,11 @@ BEGIN
   VALUES ('00000000-0000-0000-0000-00000000000a', 'pappers', 'https://www.pappers.fr/entreprise/912345678#actes-2026-10-01', 'Actes', 'other', 'Actes');
   RAISE NOTICE 'ok: pappers drafts accepted';
 
+  -- Register events read from INPI are a source of their own.
+  INSERT INTO signal_candidates (organization_id, source, source_url, raw_title, signal_type, title)
+  VALUES ('00000000-0000-0000-0000-00000000000a', 'inpi', 'https://data.inpi.fr/entreprises/912345678#actes-2026-10-01', 'Actes', 'other', 'Actes');
+  RAISE NOTICE 'ok: inpi drafts accepted';
+
   -- Values outside the allowed lists are refused.
   BEGIN
     INSERT INTO signal_candidates (organization_id, source, source_url, raw_title, signal_type, title)

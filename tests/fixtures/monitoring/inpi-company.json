@@ -1,0 +1,23 @@
+{
+  "id": "6543210fedcba",
+  "siren": "912345678",
+  "updatedAt": "2026-10-10T08:12:00+02:00",
+  "formality": {
+    "siren": "912345678",
+    "content": {
+      "personneMorale": {
+        "identite": {
+          "entreprise": { "siren": "912345678", "denomination": "JEMBA", "formeJuridique": "5710", "dateImmat": "2022-03-01" },
+          "description": { "montantCapital": 18000, "deviseCapital": "EUR" }
+        },
+        "composition": {
+          "pouvoirs": [
+            { "typeDePersonne": "INDIVIDU", "roleEntreprise": "73", "individu": { "descriptionPersonne": { "nom": "MARTIN", "prenoms": ["Claire"] } } },
+            { "typeDePersonne": "INDIVIDU", "roleEntreprise": "53", "individu": { "descriptionPersonne": { "nom": "DUPRÉ", "prenoms": ["Léo", "Paul"] } } },
+            { "typeDePersonne": "ENTREPRISE", "roleEntreprise": "71", "entreprise": { "siren": "123456789", "denomination": "AUDIT & CO" } }
+          ]
+        }
+      }
+    }
+  }
+}

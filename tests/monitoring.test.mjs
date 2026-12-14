@@ -4,7 +4,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { mentions, normalizeText, searchTerms } from "../lib/monitoring/match.ts"
-import { normalizeSiren, pappersUrl, parseBodacc, parseFeed, parsePappersCompany, parsePappersSearch, parsePappersWebhook, stripHtml } from "../lib/monitoring/parse.ts"
+import { inpiUrl, normalizeSiren, pappersUrl, parseBodacc, parseInpiCompany, parseFeed, parsePappersCompany, parsePappersSearch, parsePappersWebhook, stripHtml } from "../lib/monitoring/parse.ts"
 import { ANALYSIS_SCHEMA, buildPrompt, findPossibleDuplicate, isUsable, validateAnalysis } from "../lib/monitoring/analysis.ts"
 
 const fixture = (name) => readFileSync(new URL(`./fixtures/monitoring/${name}`, import.meta.url), "utf8")
@@ -114,6 +114,62 @@ test("parsePappersSearch keeps valid companies with their details", () => {
   assert.equal(matches[1].siren, "801234567")
   assert.equal(matches[1].closed, true)
   assert.deepEqual(parsePappersSearch({ error: "x" }), [])
+})
+
+test("parseInpiCompany reads recent filings, skipping accounts, deleted and old ones; first read records a snapshot", () => {
+  const company = JSON.parse(fixture("inpi-company.json"))
+  const attachments = JSON.parse(fixture("inpi-attachments.json"))
+  const { items, snapshot } = parseInpiCompany(company, attachments, "2026-08-01", null, "2026-12-16")
+  assert.deepEqual(snapshot, {
+    capital: 18000,
+    closed: false,
+    officers: ["AUDIT & CO (role code 71)", "Claire MARTIN (Président)", "Léo Paul DUPRÉ (Directeur général)"],
+  })
+  assert.deepEqual(items.map((i) => i.title), [
+    "INPI: Documents filed (Procès-verbal d'assemblée générale extraordinaire, Statuts mis à jour) – JEMBA",
+  ])
+  const [actes] = items
+  assert.equal(actes.source, "inpi")
+  assert.equal(actes.sourceName, "INPI")
+  assert.equal(actes.excerpt, "Augmentation du capital social")
+  assert.equal(actes.publishedAt, "2026-10-09T00:00:00.000Z")
+  assert.equal(actes.url, inpiUrl("912345678", "actes-2026-10-09-a1"))
+})
+
+test("parseInpiCompany reports capital, officer and closure changes against the last snapshot", () => {
+  const company = JSON.parse(fixture("inpi-company.json"))
+  const previous = { capital: 15000, closed: false, officers: ["AUDIT & CO (role code 71)", "Claire MARTIN (Président)"] }
+  const { items } = parseInpiCompany(company, { actes: [] }, "2026-11-01", previous, "2026-12-16")
+  assert.deepEqual(items.map((i) => i.title).sort(), [
+    "INPI: New officer – JEMBA",
+    "INPI: Share capital changed – JEMBA",
+  ])
+  assert.ok(items.some((i) => i.url === inpiUrl("912345678", "capital-18000")))
+  assert.ok(items.some((i) => i.excerpt === "Léo Paul DUPRÉ (Directeur général), listed in the register since the last check (2026-12-16)"))
+  // The same change read again another day keeps its URL, so it isn't queued twice.
+  const later = parseInpiCompany(company, { actes: [] }, "2026-11-01", previous, "2026-12-20")
+  assert.deepEqual(later.items.map((i) => i.url).sort(), items.map((i) => i.url).sort())
+
+  company.formality.content.personneMorale.detailCessationEntreprise = { dateRadiation: "2026-12-01" }
+  const closed = parseInpiCompany(company, null, "2026-11-01", { ...previous, capital: 18000, officers: undefined }, "2026-12-16")
+  assert.deepEqual(closed.items.map((i) => i.url), [inpiUrl("912345678", "cessation-2026-12-01")])
+  assert.equal(closed.snapshot.closed, true)
+})
+
+test("parseInpiCompany keeps two filings of the same kind on the same day apart", () => {
+  const files = { actes: [
+    { id: "x1", dateDepot: "2026-10-09", typeRdd: [{ typeActe: "Décision du président", decision: "Transfert du siège" }] },
+    { id: "x2", dateDepot: "2026-10-09", typeRdd: [{ typeActe: "Décision du président", decision: "Nomination d'un directeur général" }] },
+  ] }
+  const { items } = parseInpiCompany(JSON.parse(fixture("inpi-company.json")), files, "2026-08-01", null, "2026-12-16")
+  assert.equal(new Set(items.map((i) => i.url)).size, 2)
+})
+
+test("parseInpiCompany tolerates empty or odd replies", () => {
+  assert.deepEqual(parseInpiCompany(null, null, "2026-01-01", null, "2026-12-16"), { items: [], snapshot: { capital: null, closed: false, officers: [] } })
+  const r = parseInpiCompany({ siren: "912 345 678", formality: { content: { personneMorale: { identite: { description: { montantCapital: "2500.5" } } } } } }, { actes: "nope" }, "2026-01-01", null, "2026-12-16")
+  assert.equal(r.snapshot.capital, 2500.5)
+  assert.deepEqual(r.items, [])
 })
 
 test("parsePappersCompany finds recent filings and new directors, skipping accounts and past events", () => {
