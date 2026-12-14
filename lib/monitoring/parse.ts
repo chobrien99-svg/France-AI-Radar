@@ -514,7 +514,9 @@ export function parseInpiCompany(
     if (types.length && types.every((t) => /comptes annuels/i.test(t))) continue
     const label = types.join(", ") || str(a.nomDocument) || "Actes"
     const decisions = kinds.map((k) => str(k.decision)).filter(Boolean).join(" · ")
-    items.push(item(`actes-${filed}-${slug(label)}`, `Documents filed (${label})`, decisions || null, filed))
+    // The attachment's own id keeps two filings of the same kind on the same day apart.
+    const ref = words(a.id)
+    items.push(item(`actes-${filed}-${slug(ref || label)}`, `Documents filed (${label})`, decisions || null, filed))
   }
 
   // Changes since the last read: compared with the stored snapshot, so the
@@ -530,7 +532,8 @@ export function parseInpiCompany(
     const before = new Set(previous.officers ?? [])
     for (const o of officers) {
       if (before.has(o) || !previous.officers) continue
-      items.push(item(`dirigeant-${today}-${slug(o)}`, "New officer", `${o}, listed in the register since the last check (${today})`, today))
+      // No date in the fragment: if this draft waits a day, the same URL is seen again, not a new one.
+      items.push(item(`dirigeant-${slug(o)}`, "New officer", `${o}, listed in the register since the last check (${today})`, today))
     }
   }
   return { items: items.sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "")), snapshot }

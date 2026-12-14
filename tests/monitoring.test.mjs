@@ -133,7 +133,7 @@ test("parseInpiCompany reads recent filings, skipping accounts, deleted and old 
   assert.equal(actes.sourceName, "INPI")
   assert.equal(actes.excerpt, "Augmentation du capital social")
   assert.equal(actes.publishedAt, "2026-10-09T00:00:00.000Z")
-  assert.ok(actes.url.startsWith(inpiUrl("912345678", "actes-2026-10-09-")))
+  assert.equal(actes.url, inpiUrl("912345678", "actes-2026-10-09-a1"))
 })
 
 test("parseInpiCompany reports capital, officer and closure changes against the last snapshot", () => {
@@ -146,11 +146,23 @@ test("parseInpiCompany reports capital, officer and closure changes against the 
   ])
   assert.ok(items.some((i) => i.url === inpiUrl("912345678", "capital-18000")))
   assert.ok(items.some((i) => i.excerpt === "Léo Paul DUPRÉ (Directeur général), listed in the register since the last check (2026-12-16)"))
+  // The same change read again another day keeps its URL, so it isn't queued twice.
+  const later = parseInpiCompany(company, { actes: [] }, "2026-11-01", previous, "2026-12-20")
+  assert.deepEqual(later.items.map((i) => i.url).sort(), items.map((i) => i.url).sort())
 
   company.formality.content.personneMorale.detailCessationEntreprise = { dateRadiation: "2026-12-01" }
   const closed = parseInpiCompany(company, null, "2026-11-01", { ...previous, capital: 18000, officers: undefined }, "2026-12-16")
   assert.deepEqual(closed.items.map((i) => i.url), [inpiUrl("912345678", "cessation-2026-12-01")])
   assert.equal(closed.snapshot.closed, true)
+})
+
+test("parseInpiCompany keeps two filings of the same kind on the same day apart", () => {
+  const files = { actes: [
+    { id: "x1", dateDepot: "2026-10-09", typeRdd: [{ typeActe: "Décision du président", decision: "Transfert du siège" }] },
+    { id: "x2", dateDepot: "2026-10-09", typeRdd: [{ typeActe: "Décision du président", decision: "Nomination d'un directeur général" }] },
+  ] }
+  const { items } = parseInpiCompany(JSON.parse(fixture("inpi-company.json")), files, "2026-08-01", null, "2026-12-16")
+  assert.equal(new Set(items.map((i) => i.url)).size, 2)
 })
 
 test("parseInpiCompany tolerates empty or odd replies", () => {

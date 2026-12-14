@@ -25,8 +25,8 @@ const MAX_ITEMS_PER_ORG = 12
 const BODACC_FIRST_LOOKBACK_DAYS = 90
 /** Pappers events this recent are considered; ones already seen are skipped by URL. */
 const PAPPERS_LOOKBACK_DAYS = 90
-/** INPI filings this recent are considered on a startup's first INPI read. */
-const INPI_FIRST_LOOKBACK_DAYS = 90
+/** INPI filings this recent are considered; ones already seen are skipped by URL. */
+const INPI_LOOKBACK_DAYS = 90
 /** Pappers webhook messages read per run; the rest wait for the next one. */
 const INBOX_BATCH = 200
 
@@ -200,8 +200,9 @@ export async function runMonitoring(
     if (normalized && inpiOn && inpiDue) {
       try {
         const [record, attachments] = await Promise.all([getInpiCompany(normalized), getInpiAttachments(normalized)])
-        // Filings since the last read, with a margin for late registrations.
-        const since = lastInpi ? daysAgo(Math.max(30, inpiEvery * 2)) : daysAgo(INPI_FIRST_LOOKBACK_DAYS)
+        // Always the same window: filings already dealt with are skipped by URL, and one
+        // skipped this time (Claude error, per-run cap, deadline) is still there next time.
+        const since = daysAgo(Math.max(INPI_LOOKBACK_DAYS, inpiEvery * 2))
         const parsed = parseInpiCompany(
           record,
           attachments,
