@@ -11,6 +11,7 @@ morning.
 | Source | What it finds | Notes |
 |---|---|---|
 | **BODACC** (official register) | Capital increases, changes of directors, head-office moves, insolvency proceedings, deregistration | Needs a SIREN under the startup's Legal entities. Annual-accounts filings are skipped. Lags the real event by days to weeks. |
+| **INPI** (official company register, free) | Documents filed at the registry (minutes of a capital increase, updated statutes), new officers, a change of share capital, closure | Needs a SIREN, an INPI login (`INPI_USERNAME`, `INPI_PASSWORD`) and `INPI_MONITORING=on`. Each startup's record is read every 7 days (`INPI_INTERVAL_DAYS`); **Check now** always reads it. Free, but INPI has daily usage limits. New officers and capital changes are spotted by comparing with the previous read, so the first read only records what is there. Annual accounts are skipped. Replacing Pappers: see "Moving from Pappers to INPI" below. |
 | **Pappers** (paid register data) | Documents filed at the registry (minutes of a capital increase, updated statutes; often weeks before BODACC), new directors, a change of share capital, closure | Needs a SIREN and `PAPPERS_API_KEY`. Each startup's record is read once every 14 days (1 credit, about €0.12 on a pay-as-you-go pack of 500 credits for €60): roughly 90 credits a month for 42 startups. **Check now** always reads it (1 credit). Annual accounts are skipped. |
 | **Pappers alerts** (watch list, webhook) | The same register events as above, sent by Pappers as they happen | Free with the Starter subscription (up to 300 companies). Set `PAPPERS_WATCH_LIST_ID` and the run adds every Radar startup with a SIREN to that list. Once Pappers has sent its first message, watched startups are no longer read every 14 days. See "Pappers webhooks" below. |
 | **Tech press feeds** | Funding, launches, partnerships, hires | The list is in `lib/monitoring/feeds.ts`. A feed that stops working shows up in the run log. |
@@ -48,12 +49,24 @@ The **Signal monitoring** box on each startup's edit page lets you:
 | `RESEND_API_KEY` | for the email (already set) | Sends the morning digest. |
 | `MONITOR_MODEL` | no | Another Claude model, e.g. `claude-sonnet-5-5`, if relevance needs more care. |
 | `MONITOR_MAX_ANALYSES` | no | Claude calls per night; default 150. |
+| `INPI_MONITORING` | for INPI | `on` switches the INPI source on. Apply `supabase/migrations/20261216_inpi_monitoring.sql` first. |
+| `INPI_USERNAME`, `INPI_PASSWORD` | for INPI | The INPI account the Radar signs in with (data.inpi.fr). If the login is refused or the daily limit is reached, the run log says so once and the other sources carry on. |
+| `INPI_INTERVAL_DAYS` | no | Days between two reads of a startup's INPI record; default 7. `0` stops the nightly reads (Check now still reads it). |
 | `PAPPERS_API_KEY` | for Pappers | Pappers API key (moncompte.pappers.fr › API). Without it, Pappers is skipped. If the key is refused or the credits run out, the run log says so once and the other sources carry on. |
 | `PAPPERS_WATCH_LIST_ID` | for Pappers alerts | ID of the Pappers surveillance list for Radar startups (shown in your Pappers account). |
 | `PAPPERS_WEBHOOK_SECRET` | for Pappers alerts | Any long random string. It is part of the webhook address you give Pappers; messages without it are refused. |
 | `PAPPERS_INTERVAL_DAYS` | no | Days between two reads of a startup's Pappers record; default 14. `0` stops the nightly reads (Check now still reads it). |
 
 The schedule is in `vercel.json` (`/api/cron/monitor-signals`, 01:23 UTC). A run stops starting new startups after four minutes; the ones it didn't reach go first the next night.
+
+## Moving from Pappers to INPI
+
+Pappers credits ran out too fast, so register data is moving to INPI's free API. The plan, one step at a time:
+
+1. Apply `supabase/migrations/20261216_inpi_monitoring.sql` (adds the `inpi` source and two columns to `monitoring_state`; nothing the Navigator uses changes).
+2. Set `INPI_MONITORING=on` in Vercel and redeploy. Try **Check now** on one startup with a SIREN and look for drafts labelled "INPI (register)" and for INPI lines in the run log.
+3. Run INPI and Pappers side by side for 2 to 4 weeks and compare what each finds.
+4. Then: replace **Find on Pappers** with a free name search, replace Pappers saved searches for **To vet**, and remove the `PAPPERS_*` settings.
 
 ## Checking it's healthy
 

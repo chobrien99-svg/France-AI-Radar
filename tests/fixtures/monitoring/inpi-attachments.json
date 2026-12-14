@@ -1,0 +1,10 @@
+{
+  "actes": [
+    { "id": "a1", "dateDepot": "2026-10-09", "nomDocument": "PV AGE", "deleted": false,
+      "typeRdd": [ { "typeActe": "Procès-verbal d'assemblée générale extraordinaire", "decision": "Augmentation du capital social" }, { "typeActe": "Statuts mis à jour" } ] },
+    { "id": "a2", "dateDepot": "2026-09-15", "typeRdd": [ { "typeActe": "Comptes annuels" } ] },
+    { "id": "a3", "dateDepot": "2026-09-20T00:00:00+02:00", "deleted": true, "typeRdd": [ { "typeActe": "Statuts constitutifs" } ] },
+    { "id": "a4", "dateDepot": "2026-05-02", "typeRdd": [ { "typeActe": "Statuts mis à jour" } ] }
+  ],
+  "bilans": []
+}

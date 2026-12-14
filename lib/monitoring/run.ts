@@ -1,6 +1,6 @@
 // ------------------------------------------------------------------
 // One signal monitoring run: for each AI Radar startup, collect new items
-// from BODACC, Pappers (webhook messages and record reads), Google News and the press feeds, have Claude judge and draft
+// from BODACC, INPI and Pappers (register records; Pappers webhook messages), Google News and the press feeds, have Claude judge and draft
 // each one, and queue the credible ones in signal_candidates for review.
 // Called nightly by /api/cron/monitor-signals and on demand ("Check now").
 // How it works: docs/signal-monitoring.md
@@ -9,7 +9,8 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { analysisConfigured, analyzeItem } from "@/lib/monitoring/analyze"
 import { findPossibleDuplicate, isUsable, type CompanyContext } from "@/lib/monitoring/analysis"
 import type { MatchTarget } from "@/lib/monitoring/match"
-import { normalizeSiren, parsePappersCompany, parsePappersWebhook, type FoundItem, type PappersLead, type PappersSnapshot } from "@/lib/monitoring/parse"
+import { normalizeSiren, parseInpiCompany, parsePappersCompany, parsePappersWebhook, type FoundItem, type InpiSnapshot, type PappersLead, type PappersSnapshot } from "@/lib/monitoring/parse"
+import { getInpiAttachments, getInpiCompany, InpiAccountError, inpiConfigured, inpiIntervalDays } from "@/lib/monitoring/inpi"
 import { addToWatchList, getCompany, PappersAccountError, pappersConfigured, pappersIntervalDays, pappersWatchListId } from "@/lib/monitoring/pappers"
 import { fetchBodacc, fetchGoogleNews, fetchPressFeeds, pressMatches } from "@/lib/monitoring/sources"
 
@@ -24,6 +25,8 @@ const MAX_ITEMS_PER_ORG = 12
 const BODACC_FIRST_LOOKBACK_DAYS = 90
 /** Pappers events this recent are considered; ones already seen are skipped by URL. */
 const PAPPERS_LOOKBACK_DAYS = 90
+/** INPI filings this recent are considered on a startup's first INPI read. */
+const INPI_FIRST_LOOKBACK_DAYS = 90
 /** Pappers webhook messages read per run; the rest wait for the next one. */
 const INBOX_BATCH = 200
 
@@ -131,6 +134,9 @@ export async function runMonitoring(
   const pappersEvery = pappersIntervalDays()
   // Turned off for the rest of the run after a refused key or empty credit balance.
   let pappersOn = pappersConfigured() && (opts.kind === "manual" || pappersEvery > 0)
+  const inpiEvery = inpiIntervalDays()
+  // Free, but INPI has daily usage limits; turned off for the rest of the run after a refused login or a 429.
+  let inpiOn = inpiConfigured() && (opts.kind === "manual" || inpiEvery > 0)
 
   for (const [index, org] of orgs.entries()) {
     if (Date.now() > opts.deadline || summary.itemsAnalyzed >= MAX_ANALYSES) {
@@ -182,6 +188,33 @@ export async function runMonitoring(
       } catch (err) {
         if (err instanceof PappersAccountError) pappersOn = false
         note(err instanceof PappersAccountError ? err.message : `${name}: ${err instanceof Error ? err.message : "Pappers failed"}`)
+      }
+    }
+    // INPI: the company record and its filed documents (free) every inpiEvery days.
+    let inpiItems: FoundItem[] = []
+    let inpiSnapshot: InpiSnapshot | null = null
+    const lastInpi = (state?.last_inpi_at as string | null | undefined) ?? null
+    const previousInpi = (state?.inpi_seen as InpiSnapshot | null | undefined) ?? null
+    const inpiDue = opts.kind === "manual" || !lastInpi || Date.now() - Date.parse(lastInpi) >= inpiEvery * 86_400_000 - 3_600_000
+    const normalized = normalizeSiren(siren)
+    if (normalized && inpiOn && inpiDue) {
+      try {
+        const [record, attachments] = await Promise.all([getInpiCompany(normalized), getInpiAttachments(normalized)])
+        // Filings since the last read, with a margin for late registrations.
+        const since = lastInpi ? daysAgo(Math.max(30, inpiEvery * 2)) : daysAgo(INPI_FIRST_LOOKBACK_DAYS)
+        const parsed = parseInpiCompany(
+          record,
+          attachments,
+          since,
+          previousInpi && typeof previousInpi === "object" && "closed" in previousInpi ? previousInpi : null,
+          today,
+        )
+        inpiItems = parsed.items
+        inpiSnapshot = parsed.snapshot
+        found.push(...inpiItems)
+      } catch (err) {
+        if (err instanceof InpiAccountError) inpiOn = false
+        note(err instanceof InpiAccountError ? err.message : `${name}: ${err instanceof Error ? err.message : "INPI failed"}`)
       }
     }
     try {
@@ -281,11 +314,17 @@ export async function runMonitoring(
 
     // A capital or closure change is found by comparing with the stored
     // snapshot, so keep the old one until that item has been dealt with.
-    const pappersUpdate: Record<string, unknown> = {}
+    const registerUpdate: Record<string, unknown> = {}
     if (pappersSnapshot) {
-      pappersUpdate.last_pappers_at = new Date().toISOString()
+      registerUpdate.last_pappers_at = new Date().toISOString()
       const changeUnread = pappersItems.some((it) => /#(capital|cessation)-/.test(it.url) && !processed.has(it.url))
-      if (!changeUnread) pappersUpdate.pappers_seen = pappersSnapshot
+      if (!changeUnread) registerUpdate.pappers_seen = pappersSnapshot
+    }
+
+    if (inpiSnapshot) {
+      registerUpdate.last_inpi_at = new Date().toISOString()
+      const changeUnread = inpiItems.some((it) => /#(capital|cessation|dirigeant)-/.test(it.url) && !processed.has(it.url))
+      if (!changeUnread) registerUpdate.inpi_seen = inpiSnapshot
     }
 
     processed.forEach((u) => handledUrls.add(u))
@@ -293,7 +332,7 @@ export async function runMonitoring(
       organization_id: id,
       last_checked_at: new Date().toISOString(),
       last_bodacc_date: lastBodacc,
-      ...pappersUpdate,
+      ...registerUpdate,
       updated_at: new Date().toISOString(),
     }, { onConflict: "organization_id" })
     summary.orgsChecked++

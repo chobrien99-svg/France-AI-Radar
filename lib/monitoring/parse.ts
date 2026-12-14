@@ -4,13 +4,14 @@
 //   - parseFeed: RSS 2.0 or Atom (press feeds, Google News)
 //   - parseBodacc: BODACC open-data API records (official filings)
 //   - parsePappersSearch / parsePappersCompany: Pappers API v2 replies
+//   - parseInpiCompany: INPI company register (RNE) API replies
 //
 // Kept free of "@/..." imports so `npm test` can run it with plain Node.
 // ------------------------------------------------------------------
 
 import { XMLParser } from "fast-xml-parser"
 
-export type Source = "bodacc" | "press_rss" | "google_news" | "pappers"
+export type Source = "bodacc" | "press_rss" | "google_news" | "pappers" | "inpi"
 
 export type FoundItem = {
   source: Source
@@ -435,4 +436,102 @@ export function parsePappersWebhook(payload: unknown): PappersWebhook {
     }
   }
   return out
+}
+
+// ------------------------------------------------------------------
+// INPI company register (RNE API, registre-national-entreprises.inpi.fr):
+// the company record (/companies/{siren}) and its filed documents
+// (/companies/{siren}/attachments). Every field is read defensively: the
+// record is large and many parts are optional.
+// ------------------------------------------------------------------
+
+/** What the next check compares against, kept in monitoring_state.inpi_seen. */
+export type InpiSnapshot = { capital: number | null; closed: boolean; officers: string[] }
+
+/** Public company page on data.inpi.fr; a fragment after it keeps each event's URL unique. */
+export function inpiUrl(siren: string, fragment?: string): string {
+  return `https://data.inpi.fr/entreprises/${siren}${fragment ? `#${fragment}` : ""}`
+}
+
+/** Common officer role codes in the register. Others are shown as their code. */
+const INPI_ROLES: Record<string, string> = {
+  "30": "Gérant",
+  "53": "Directeur général",
+  "56": "Directeur général délégué",
+  "73": "Président",
+}
+
+function inpiOfficer(p: Record<string, unknown>): string | null {
+  const person = obj(obj(p.individu)?.descriptionPersonne)
+  const company = obj(p.entreprise)
+  const who = person
+    ? [words(person.prenoms), words(person.nom)].filter(Boolean).join(" ")
+    : str(company?.denomination) ?? ""
+  if (!who) return null
+  const code = words(p.roleEntreprise)
+  const role = INPI_ROLES[code] ?? (code ? `role code ${code}` : null)
+  return role ? `${who} (${role})` : who
+}
+
+export function parseInpiCompany(
+  company: unknown,
+  attachments: unknown,
+  since: string,
+  previous: InpiSnapshot | null,
+  today: string,
+): { items: FoundItem[]; snapshot: InpiSnapshot } {
+  const r = obj(company) ?? {}
+  const content = obj(obj(r.formality)?.content) ?? {}
+  const pm = obj(content.personneMorale) ?? {}
+  const identite = obj(pm.identite) ?? {}
+  const siren = normalizeSiren(words(r.siren) || words(obj(identite.entreprise)?.siren)) ?? ""
+  const name = str(obj(identite.entreprise)?.denomination) ?? siren
+  const capitalRaw = obj(identite.description)?.montantCapital
+  const capital = typeof capitalRaw === "number" ? capitalRaw : typeof capitalRaw === "string" && capitalRaw.trim() && Number.isFinite(Number(capitalRaw)) ? Number(capitalRaw) : null
+  const cessation = obj(pm.detailCessationEntreprise)
+  const closedOn = anyDay(cessation?.dateRadiation) ?? anyDay(cessation?.dateCessationTotaleActivite)
+  const closed = Boolean(closedOn || content.natureCessation)
+  const officers = [...new Set(list(obj(pm.composition)?.pouvoirs).map(inpiOfficer).filter((o): o is string => Boolean(o)))].sort()
+  const snapshot: InpiSnapshot = { capital, closed, officers }
+  const items: FoundItem[] = []
+  if (!siren) return { items, snapshot }
+  const item = (fragment: string, title: string, excerpt: string | null, date: string | null): FoundItem => ({
+    source: "inpi",
+    url: inpiUrl(siren, fragment),
+    title: `INPI: ${title} – ${name}`,
+    excerpt: excerpt ? clip(excerpt, 800) : null,
+    publishedAt: date ? `${date}T00:00:00.000Z` : null,
+    sourceName: "INPI",
+  })
+
+  // Documents filed (actes). Annual accounts are routine and skipped, as for BODACC.
+  for (const a of list(obj(attachments)?.actes)) {
+    if (a.deleted === true) continue
+    const filed = anyDay(a.dateDepot)
+    if (!filed || filed <= since) continue
+    const kinds = list(a.typeRdd)
+    const types = [...new Set(kinds.map((k) => str(k.typeActe)).filter((t): t is string => Boolean(t)))]
+    if (types.length && types.every((t) => /comptes annuels/i.test(t))) continue
+    const label = types.join(", ") || str(a.nomDocument) || "Actes"
+    const decisions = kinds.map((k) => str(k.decision)).filter(Boolean).join(" · ")
+    items.push(item(`actes-${filed}-${slug(label)}`, `Documents filed (${label})`, decisions || null, filed))
+  }
+
+  // Changes since the last read: compared with the stored snapshot, so the
+  // first read only records what is there.
+  if (previous) {
+    if (capital != null && previous.capital != null && capital !== previous.capital) {
+      items.push(item(`capital-${capital}`, "Share capital changed",
+        `Share capital changed from ${previous.capital} € to ${capital} € (seen ${today})`, today))
+    }
+    if (closed && !previous.closed) {
+      items.push(item(`cessation-${closedOn ?? today}`, "Company closed", `Registered as closed${closedOn ? ` on ${closedOn}` : ""}`, closedOn ?? today))
+    }
+    const before = new Set(previous.officers ?? [])
+    for (const o of officers) {
+      if (before.has(o) || !previous.officers) continue
+      items.push(item(`dirigeant-${today}-${slug(o)}`, "New officer", `${o}, listed in the register since the last check (${today})`, today))
+    }
+  }
+  return { items: items.sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "")), snapshot }
 }

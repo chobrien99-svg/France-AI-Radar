@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs"
 import { fakeSupabase } from "./fake-supabase.mjs"
 import { runMonitoring } from "@/lib/monitoring/run"
 import { receivePappersWebhook } from "@/lib/monitoring/webhook"
+import { forgetInpiSession } from "@/lib/monitoring/inpi"
 
 const fixture = (name) => readFileSync(new URL(`./fixtures/monitoring/${name}`, import.meta.url), "utf8")
 const ORG = "org-jemba"
@@ -45,6 +46,9 @@ let pappersCapital
 let watchStatus
 let watchBody
 let watchPath
+// What INPI answers: the sign-in status, and the company's share capital.
+let inpiLoginStatus
+let inpiCapital
 const isoDaysAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10)
 function pappersCompany() {
   const record = JSON.parse(fixture("pappers-entreprise.json"))
@@ -74,6 +78,13 @@ beforeEach(() => {
   delete process.env.PAPPERS_INTERVAL_DAYS
   delete process.env.PAPPERS_WATCH_LIST_ID
   delete process.env.PAPPERS_WEBHOOK_SECRET
+  delete process.env.INPI_MONITORING
+  delete process.env.INPI_INTERVAL_DAYS
+  process.env.INPI_USERNAME = "inpi-user"
+  process.env.INPI_PASSWORD = "inpi-secret"
+  inpiLoginStatus = 200
+  inpiCapital = 18000
+  forgetInpiSession()
   globalThis.fetch = async (input, init) => {
     const url = typeof input === "string" ? input : input.url
     calls.urls.push(url)
@@ -118,6 +129,29 @@ beforeEach(() => {
       assert.ok(url.startsWith("https://api.pappers.fr/v2/entreprise?siren=912345678"))
       if (pappersStatus !== 200) return reply(JSON.stringify({ statusCode: pappersStatus, message: "refused" }), "application/json", pappersStatus)
       return reply(JSON.stringify(pappersCompany()), "application/json")
+    }
+    if (url.startsWith("https://registre-national-entreprises.inpi.fr/api/")) {
+      const path = new URL(url).pathname
+      calls.inpi = [...(calls.inpi ?? []), path]
+      // The password only travels in the sign-in body, never in a URL.
+      assert.ok(!url.includes("inpi-secret"))
+      if (path === "/api/sso/login") {
+        assert.equal(init.method, "POST")
+        assert.deepEqual(JSON.parse(init.body), { username: "inpi-user", password: "inpi-secret" })
+        if (inpiLoginStatus !== 200) return reply(JSON.stringify({ message: "Bad credentials" }), "application/json", inpiLoginStatus)
+        return reply(JSON.stringify({ token: "inpi-token" }), "application/json")
+      }
+      assert.equal(new Headers(init.headers).get("authorization"), "Bearer inpi-token")
+      if (path === "/api/companies/912345678") {
+        const record = JSON.parse(fixture("inpi-company.json"))
+        record.formality.content.personneMorale.identite.description.montantCapital = inpiCapital
+        return reply(JSON.stringify(record), "application/json")
+      }
+      if (path === "/api/companies/912345678/attachments") {
+        const files = JSON.parse(fixture("inpi-attachments.json"))
+        files.actes[0].dateDepot = isoDaysAgo(10)
+        return reply(JSON.stringify(files), "application/json")
+      }
     }
     if (url.startsWith("https://www.maddyness.com/")) return reply(fixture("press.rss.xml"))
     return reply("not found", "text/plain", 404)
@@ -301,6 +335,62 @@ test("with a Pappers key, register events are read once and queued like any othe
   assert.equal(calls.claude, 1)
   assert.ok(db.tables.signal_candidates.some((d) => d.source_url === "https://www.pappers.fr/entreprise/912345678#capital-20000"))
   assert.deepEqual(db.tables.monitoring_state[0].pappers_seen, { capital: 20000, closed: false })
+})
+
+test("INPI stays off until INPI_MONITORING=on, even with a login set", async () => {
+  const db = seed()
+  await runMonitoring(db.client, { kind: "manual", organizationId: ORG, deadline: Date.now() + 60_000 })
+  assert.equal(calls.inpi, undefined)
+  assert.equal(db.tables.monitoring_state[0].inpi_seen, undefined)
+})
+
+test("with INPI on, filings are read and queued, and the next read spots a capital change", async () => {
+  process.env.INPI_MONITORING = "on"
+  const db = seed()
+  const summary = await runMonitoring(db.client, { kind: "manual", organizationId: ORG, deadline: Date.now() + 60_000 })
+  assert.deepEqual(calls.inpi.slice().sort(), ["/api/companies/912345678", "/api/companies/912345678/attachments", "/api/sso/login"])
+  // BODACC proceedings + press story + INPI filing.
+  assert.equal(summary.candidatesCreated, 3)
+  const filing = db.tables.signal_candidates.find((d) => d.source === "inpi")
+  assert.equal(filing.source_name, "INPI")
+  assert.equal(filing.signal_type, "fundraising")
+  assert.match(filing.source_url, /^https:\/\/data\.inpi\.fr\/entreprises\/912345678#actes-/)
+  const state = db.tables.monitoring_state[0]
+  assert.ok(state.last_inpi_at)
+  assert.equal(state.inpi_seen.capital, 18000)
+  assert.equal(state.inpi_seen.officers.length, 3)
+
+  inpiCapital = 25000
+  calls.claude = 0
+  calls.inpi = []
+  const again = await runMonitoring(db.client, { kind: "manual", organizationId: ORG, deadline: Date.now() + 60_000 })
+  assert.equal(again.itemsSeen, 1)
+  assert.equal(calls.claude, 1)
+  assert.ok(!calls.inpi.includes("/api/sso/login"))   // the sign-in is reused
+  assert.ok(db.tables.signal_candidates.some((d) => d.source_url === "https://data.inpi.fr/entreprises/912345678#capital-25000"))
+  assert.equal(db.tables.monitoring_state[0].inpi_seen.capital, 25000)
+})
+
+test("the nightly run reads INPI only every INPI_INTERVAL_DAYS (default 7)", async () => {
+  process.env.INPI_MONITORING = "on"
+  const db = seed()
+  db.tables.monitoring_state.push({ organization_id: ORG, enabled: true, search_aliases: [], exclude_terms: [],
+    last_inpi_at: new Date(Date.now() - 3 * 86_400_000).toISOString(), inpi_seen: { capital: 18000, closed: false, officers: [] } })
+  await runMonitoring(db.client, { kind: "cron", organizationId: ORG, deadline: Date.now() + 60_000 })
+  assert.equal(calls.inpi, undefined)
+  process.env.INPI_INTERVAL_DAYS = "2"
+  await runMonitoring(db.client, { kind: "cron", organizationId: ORG, deadline: Date.now() + 60_000 })
+  assert.ok(calls.inpi.length >= 2)
+})
+
+test("a refused INPI login is reported once and the other sources still run", async () => {
+  process.env.INPI_MONITORING = "on"
+  inpiLoginStatus = 401
+  const db = seed()
+  const summary = await runMonitoring(db.client, { kind: "manual", organizationId: ORG, deadline: Date.now() + 60_000 })
+  assert.equal(summary.errors.filter((e) => e.startsWith("INPI")).length, 1)
+  assert.ok(summary.errors.includes("INPI: the login was refused (401); check INPI_USERNAME and INPI_PASSWORD"))
+  assert.equal(summary.candidatesCreated, 2)
 })
 
 test("the nightly run reads Pappers only every PAPPERS_INTERVAL_DAYS, and 0 turns it off", async () => {
