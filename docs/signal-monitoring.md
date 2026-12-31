@@ -49,6 +49,7 @@ The **Signal monitoring** box on each startup's edit page lets you:
 | `RESEND_API_KEY` | for the email (already set) | Sends the morning digest. |
 | `MONITOR_MODEL` | no | Another Claude model, e.g. `claude-sonnet-5-5`, if relevance needs more care. |
 | `MONITOR_MAX_ANALYSES` | no | Claude calls per night; default 150. |
+| `DESK_MODEL` | no | Model that sorts pasted text on the Signal desk; default `claude-opus-5-6` (a few cents a paste). This model needs the Anthropic account's standard 30-day data retention; under zero data retention set `claude-opus-5-5`. |
 | `INPI_MONITORING` | for INPI | `on` switches the INPI source on. Apply `supabase/migrations/20261216_inpi_monitoring.sql` first. |
 | `INPI_USERNAME`, `INPI_PASSWORD` | for INPI | The INPI account the Radar signs in with (data.inpi.fr). If the login is refused or the daily limit is reached, the run log says so once and the other sources carry on. |
 | `INPI_INTERVAL_DAYS` | no | Days between two reads of a startup's INPI record; default 7. `0` stops the nightly reads (Check now still reads it). |
@@ -109,6 +110,32 @@ The score only orders the list: nothing is added, ignored or published automatic
 |---|---|---|
 | `LEAD_RESEARCH_PER_DAY` | 10 | Companies researched on the web per day; `0` turns the research off. |
 | `LEAD_RESEARCH_MODEL` | `claude-sonnet-5-5` | Model for the research (needs web search support). |
+
+## Signal desk
+
+**Admin › Signal desk** (`/admin/desk`) is the one place to start the day. It reads, without changing anything:
+
+- **News on Radar startups**: pending drafts from **Admin › Signals**;
+- **New companies**: companies waiting in **Admin › To vet**;
+- **Possible founders**: early-detection candidates that are New or Under review in **Admin › Candidates**.
+
+They are shown in one list, newest first (grouped by day, Paris time) or most promising first. The score is each queue's own: Claude's confidence and the draft's strength for news, the To vet score for companies, AI relevance for people. Filter by type or by source; each row links to the page where it is approved, edited or dropped, and companies can be ignored or marked as added straight from the desk. The **Sources** line at the top shows the last nightly check, whether the Claude API key and INPI are set, and every early-detection source with failed reads.
+
+**Draft profile** (companies and people) opens **Admin › Startups › Import** with the SIREN, name, candidate and source links filled in, for drafting a profile from documents.
+
+### Paste anything
+
+Paste an alert email (Pappers, BODACC, INPI), the Claude daily scan report, a ChatGPT answer or a newsletter, say where it came from, and click **Sort it**. Claude (`DESK_MODEL`) lists every startup, company, event and person in the text, using only what the text says: links that are not in the text and malformed SIRENs are dropped. Then each find is filed:
+
+| Find | What happens |
+|---|---|
+| News about a Radar startup, with a link | Checked exactly like a nightly find (same Claude analysis, same duplicate checks) and queued in **Admin › Signals**, labelled "Pasted: (where it came from)". Claude's doubtful ones go to **Dismissed by Claude**. At most 12 drafts per paste. |
+| News about a Radar startup without a link | Shown, not stored (a draft needs a source link). |
+| A company with a SIREN, not yet in the database | Added to **Admin › To vet** (list "Pasted: …") and given the usual free first check. |
+| A company without a SIREN | Up to three matching companies from the government directory, each with **Add to To vet**. Companies already in the database (Radar or Navigator) are left out. |
+| A person with no company | Shown, not stored: look them up in **Candidates**. |
+
+Pasting the same text twice adds nothing twice. Nothing is published. Pasted news is stored with the `press_rss` source type, since the table accepts only the existing types; the "Pasted: …" label shows where it really came from.
 
 ## Subscriber alerts
 
