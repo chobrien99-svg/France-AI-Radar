@@ -26,9 +26,23 @@ export default async function FoundersToWatchPage({ searchParams }: { searchPara
   const stageParam = paramOne(params.stage)
   const stage = PUBLIC_STAGES.includes(stageParam as PublicStage) ? (stageParam as PublicStage) : null
   const followingOnly = paramOne(params.following) === "1"
-  const { cards, counts, followingCount } = await loadFounderWatchCards(await createServiceClient(), {
+  const loaded = await loadFounderWatchCards(await createServiceClient(), {
     userId: user.id, stage, followingOnly: access !== "locked" && followingOnly,
+  }).catch((err) => {
+    console.error("[founders-to-watch] load failed:", err)
+    return null
   })
+  if (!loaded) {
+    return (
+      <div className="page-container" style={{ paddingTop: 48, paddingBottom: 48 }}>
+        <p className="text-[13px] text-foreground">
+          Founders to watch isn&rsquo;t available right now.
+          {access === "preview" ? <> Admins: apply <code>supabase/migrations/20261231_founders_to_watch_listing.sql</code>.</> : null}
+        </p>
+      </div>
+    )
+  }
+  const { cards, counts, followingCount } = loaded
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
   const href = (s: PublicStage | null, f = false) => `/database/founders-to-watch${s ? `?stage=${s}` : f ? "?following=1" : ""}`
 
