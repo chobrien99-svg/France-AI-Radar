@@ -137,18 +137,28 @@ test("follows: only listed cards; one email per stage move, only to Professional
   // The real table stamps created_at itself; the in-memory one doesn't.
   for (const e of db.tables.candidate_events) e.created_at ??= new Date(Date.now() - 1000).toISOString()
 
-  const off = await sendFounderWatchAlerts(db.client, new Date(), false)
+  const off = await sendFounderWatchAlerts(db.client, false)
   assert.equal(off.skipped, true)
   assert.equal(sent.length, 0, "nothing is emailed while the list is switched off")
 
-  const on = await sendFounderWatchAlerts(db.client, new Date(), true)
+  const on = await sendFounderWatchAlerts(db.client, true)
   assert.equal(on.emails, 1)
   assert.deepEqual(sent.map((m) => m.to), ["pro@example.com"], "Explorer and lapsed followers get nothing")
   assert.match(sent[0].subject, /NeuroSeg moved to Building/)
   assert.ok(!sent[0].text.includes("full time now"), "the editor's note is never emailed")
 
-  await sendFounderWatchAlerts(db.client, new Date(Date.now() + 1000), true)
+  await sendFounderWatchAlerts(db.client, true)
   assert.equal(sent.length, 1, "the same move isn't emailed twice")
+  const pro = db.tables.founder_watch_follows.find((f) => f.user_id === "pro")
+  assert.equal(pro.last_notified_at, db.tables.candidate_events.filter((e) => e.action === "stage_changed").at(-1).created_at, "the cursor is the emailed move, not the job's start")
+
+  // A move saved later (e.g. while a run was in progress) is still sent, once.
+  await setFounderStage(db.client, a.id, "registered", editor, { reason: "company filed", aiConfirmed: true })
+  for (const e of db.tables.candidate_events) e.created_at ??= new Date().toISOString()
+  await sendFounderWatchAlerts(db.client, true)
+  await sendFounderWatchAlerts(db.client, true)
+  assert.equal(sent.length, 2)
+  assert.match(sent[1].subject, /moved to Company registered/)
 
   await setFollow(db.client, "pro", a.id, false)
   assert.equal(db.tables.founder_watch_follows.filter((f) => f.user_id === "pro").length, 0)

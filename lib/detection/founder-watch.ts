@@ -246,6 +246,18 @@ export async function setFollow(svc: SupabaseClient, userId: string, candidateId
 
 type AlertUser = { id: string; email: string | null; full_name: string | null; subscription_tier: string | null; subscription_status: string | null; trial_ends_at: string | null; is_admin: boolean | null }
 
+/** Reads every row (Supabase returns at most 1,000 per request). */
+async function allRows(label: string, build: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>) {
+  const PAGE = 1000
+  const out: Row[] = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await build(from, from + PAGE - 1)
+    if (error) throw new Error(`${label}: ${error.message}`)
+    out.push(...((data ?? []) as Row[]))
+    if (!data || data.length < PAGE) return out
+  }
+}
+
 const shortDate = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
 
 export function buildFounderWatchEmail(user: Pick<AlertUser, "full_name">, moves: { name: string; stage: PublicStage; at: string }[]) {
@@ -267,24 +279,25 @@ export function buildFounderWatchEmail(user: Pick<AlertUser, "full_name">, moves
  * on listed cards since they followed or were last told. Does nothing while
  * the switch is off.
  */
-export async function sendFounderWatchAlerts(svc: SupabaseClient, now = new Date(), isPublic = founderWatchIsPublic()) {
+export async function sendFounderWatchAlerts(svc: SupabaseClient, isPublic = founderWatchIsPublic()) {
   const result = { users: 0, emails: 0, moves: 0, failed: 0, skipped: !isPublic }
   if (!isPublic) return result
 
-  const { data: follows, error } = await svc.from("founder_watch_follows").select("user_id, candidate_id, created_at, last_notified_at")
-  if (error) throw new Error(`Follows: ${error.message}`)
-  const list = (follows ?? []) as Row[]
+  const list = await allRows("Follows", (from, to) =>
+    svc.from("founder_watch_follows").select("user_id, candidate_id, created_at, last_notified_at").order("created_at").range(from, to))
   if (list.length === 0) return result
+  // Only history newer than the oldest follow's cursor can be due.
+  const oldest = list.map((f) => String(f.last_notified_at ?? f.created_at)).sort()[0]
 
   const candIds = [...new Set(list.map((f) => f.candidate_id as string))]
   const userIds = [...new Set(list.map((f) => f.user_id as string))]
-  const [{ data: cands, error: cErr }, { data: events, error: eErr }, { data: profiles, error: uErr }] = await Promise.all([
+  const [{ data: cands, error: cErr }, events, { data: profiles, error: uErr }] = await Promise.all([
     svc.from("detection_candidates").select("id, title, state, project_id, founder_stage, listed_at, listing_headline").in("id", candIds),
-    svc.from("candidate_events").select("candidate_id, details, created_at").in("candidate_id", candIds).eq("action", "stage_changed"),
+    allRows("History", (from, to) => svc.from("candidate_events").select("candidate_id, details, created_at")
+      .in("candidate_id", candIds).eq("action", "stage_changed").gte("created_at", oldest).order("created_at").range(from, to)),
     svc.from("profiles").select("id, email, full_name, subscription_tier, subscription_status, trial_ends_at, is_admin").in("id", userIds),
   ])
   if (cErr) throw new Error(`Candidates: ${cErr.message}`)
-  if (eErr) throw new Error(`History: ${eErr.message}`)
   if (uErr) throw new Error(`Profiles: ${uErr.message}`)
 
   const live = new Map(((cands ?? []) as Row[])
@@ -306,7 +319,7 @@ export async function sendFounderWatchAlerts(svc: SupabaseClient, now = new Date
     const c = live.get(f.candidate_id as string)
     if (!c || !users.has(f.user_id as string)) continue
     const since = String(f.last_notified_at ?? f.created_at)
-    const moves = ((events ?? []) as Row[])
+    const moves = events
       .filter((e) => e.candidate_id === c.id && String(e.created_at) > since && isPublicStage((e.details as Row | null)?.to_stage))
       .map((e) => ({ name: nameOf(c), stage: (e.details as Row).to_stage as PublicStage, at: String(e.created_at) }))
     if (moves.length === 0) continue
@@ -323,8 +336,10 @@ export async function sendFounderWatchAlerts(svc: SupabaseClient, now = new Date
     if (!ok) { result.failed++; continue }
     result.emails++
     result.moves += moves.length
+    // The cursor moves to the move just emailed (not the job's start time), so
+    // a stage change saved while the job runs is neither lost nor sent twice.
     for (const i of items) {
-      await svc.from("founder_watch_follows").update({ last_notified_at: now.toISOString() })
+      await svc.from("founder_watch_follows").update({ last_notified_at: i.moves.at(-1)!.at })
         .eq("user_id", userId).eq("candidate_id", i.follow.candidate_id as string)
     }
   }
