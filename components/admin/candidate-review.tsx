@@ -309,3 +309,83 @@ export function FounderStageForm({ candidateId, stage, canWatch }: { candidateId
     </div>
   )
 }
+
+/**
+ * The subscriber card for a Founders to watch candidate: the editor writes
+ * every word subscribers will see about the people, then lists or withdraws it.
+ */
+export function ListingForm({ candidateId, stageIsPublic, listed, headline, people, lab, isPublic }: {
+  candidateId: string
+  stageIsPublic: boolean
+  listed: boolean
+  headline: string | null
+  people: string | null
+  lab: string | null
+  isPublic: boolean
+}) {
+  const router = useRouter()
+  const [h, setH] = useState(headline ?? "")
+  const [p, setP] = useState(people ?? "")
+  const [l, setL] = useState(lab ?? "")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [saved, setSaved] = useState<string | null>(null)
+
+  async function submit(list: boolean, label: string) {
+    setBusy(true)
+    setError(null)
+    setSaved(null)
+    const err = await post(candidateId, { action: "listing", headline: h, people: p, lab: l, list })
+    setBusy(false)
+    if (err) return setError(err)
+    setSaved(label)
+    router.refresh()
+  }
+
+  if (!stageIsPublic && !listed) {
+    return (
+      <p className="text-[12px] text-muted-foreground">
+        Only Exploring, Building and Registered can be shown to subscribers. On the radar and Cooling always stay staff-only.
+      </p>
+    )
+  }
+
+  return (
+    <div className="data-card space-y-3 p-4">
+      <p className="text-[12px] text-muted-foreground">
+        {listed ? <span className="font-semibold text-foreground">On the subscriber list. </span> : <span className="font-semibold text-foreground">Not on the subscriber list. </span>}
+        {isPublic ? "Subscribers on Professional and Enterprise see listed cards now." : "The list is switched off: subscribers see nothing yet, only admins see the preview."}
+        {" "}Write only public, professional facts. No contact details, nothing from LinkedIn.
+      </p>
+      <div>
+        <label className="text-[12px] text-muted-foreground">One-line description (required)</label>
+        <Input value={h} onChange={(e) => setH(e.target.value)} maxLength={140} placeholder="e.g. AI segmentation of brain MRI" />
+      </div>
+      <div>
+        <label className="text-[12px] text-muted-foreground">People, as subscribers should see them (required)</label>
+        <Input value={p} onChange={(e) => setP(e.target.value)} maxLength={200} placeholder="e.g. J. Martin, PhD (i-PhD laureate)" />
+      </div>
+      <div>
+        <label className="text-[12px] text-muted-foreground">Lab or institution (optional)</label>
+        <Input value={l} onChange={(e) => setL(e.target.value)} maxLength={140} placeholder="e.g. ICM, Paris" />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => submit(listed, "Saved")}>
+          {busy ? "Saving…" : listed ? "Save changes" : "Save draft"}
+        </Button>
+        {!listed && stageIsPublic && (
+          <Button size="sm" disabled={busy || !h.trim() || !p.trim()} onClick={() => submit(true, "Listed")}>
+            Show to subscribers
+          </Button>
+        )}
+        {listed && (
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => submit(false, "Withdrawn")}>
+            Take off the subscriber list
+          </Button>
+        )}
+      </div>
+      {saved && <p className="text-[12px] text-primary">{saved}.</p>}
+      {error && <p className="text-[12px] text-destructive">{error}</p>}
+    </div>
+  )
+}

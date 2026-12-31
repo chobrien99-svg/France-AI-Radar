@@ -40,7 +40,7 @@ function must<T>(res: { data: T; error: { message: string } | null }, what: stri
 }
 
 async function loadCandidate(svc: SupabaseClient, id: string) {
-  const c = must(await svc.from("detection_candidates").select("id, state, project_id, organization_id, title, founder_stage").eq("id", id).maybeSingle(), "Candidate") as Row | null
+  const c = must(await svc.from("detection_candidates").select("*").eq("id", id).maybeSingle(), "Candidate") as Row | null
   if (!c) throw new ReviewError("Candidate not found")
   return c
 }
@@ -122,6 +122,8 @@ export async function changeState(
     update.founder_stage = null
     update.founder_stage_at = null
   }
+  // Rejected or merged: off the subscriber list too.
+  if ((to === "rejected" || to === "merged") && c.listed_at) update.listed_at = null
 
   must(await svc.from("detection_candidates").update(update).eq("id", candidateId), "Candidate update")
   await log(svc, { candidate_id: candidateId, actor_id: actorId, action: "state_changed", from_state: from, to_state: to, note: opts.note ?? null, details })
@@ -353,6 +355,11 @@ export const FOUNDER_STAGE_HINTS: Record<FounderStage, string> = {
   cooling: "Evidence has gone quiet or points away from founding",
 }
 
+/** Stages subscribers can see (once listed). On the radar is too early to name someone; Cooling is never shown. */
+export const PUBLIC_STAGES = ["exploring", "building", "registered"] as const satisfies readonly FounderStage[]
+export type PublicStage = (typeof PUBLIC_STAGES)[number]
+export const isPublicStage = (s: unknown): s is PublicStage => PUBLIC_STAGES.includes(s as PublicStage)
+
 /** Candidates that can't be on the watch list. */
 const NO_STAGE_STATES: State[] = ["rejected", "merged"]
 
@@ -364,7 +371,7 @@ export async function setFounderStage(
   opts: { reason?: string | null; aiConfirmed?: boolean } = {},
 ) {
   if (stage !== null && !FOUNDER_STAGES.includes(stage as FounderStage)) throw new ReviewError("Unknown stage")
-  const c = must(await svc.from("detection_candidates").select("id, state, founder_stage").eq("id", candidateId).maybeSingle(), "Candidate") as Row | null
+  const c = must(await svc.from("detection_candidates").select("*").eq("id", candidateId).maybeSingle(), "Candidate") as Row | null
   if (!c) throw new ReviewError("Candidate not found")
   const from = (c.founder_stage ?? null) as FounderStage | null
   if (from === stage) throw new ReviewError(stage ? `Already at ${FOUNDER_STAGE_LABELS[stage as FounderStage]}` : "Not on the watch list")
@@ -377,11 +384,16 @@ export async function setFounderStage(
   }
 
   const now = new Date().toISOString()
-  must(await svc.from("detection_candidates").update({ founder_stage: stage, founder_stage_at: stage ? now : null }).eq("id", candidateId), "Stage update")
+  const update: Row = { founder_stage: stage, founder_stage_at: stage ? now : null }
+  // Leaving the public stages takes the card off the subscriber list; an
+  // editor has to list it again by hand if it comes back.
+  const unlist = !!c.listed_at && !isPublicStage(stage)
+  if (unlist) update.listed_at = null
+  must(await svc.from("detection_candidates").update(update).eq("id", candidateId), "Stage update")
   await log(svc, {
     candidate_id: candidateId, actor_id: actorId, action: "stage_changed",
     note: reason ? reason.slice(0, 4000) : null,
-    details: { from_stage: from, to_stage: stage, ...(stage ? { ai_confirmed: true } : {}) },
+    details: { from_stage: from, to_stage: stage, ...(stage ? { ai_confirmed: true } : {}), ...(unlist ? { unlisted: true } : {}) },
   })
   return { from, to: stage }
 }

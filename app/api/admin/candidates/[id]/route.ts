@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getAdminUser } from "@/lib/admin"
 import { createServiceClient } from "@/lib/supabase/server"
+import { setListing } from "@/lib/detection/founder-watch"
 import { ReviewError, addNote, changeState, decideSubject, setFounderStage, updateProjectDetails } from "@/lib/detection/review"
 
 export const runtime = "nodejs"
@@ -11,7 +12,10 @@ export const runtime = "nodejs"
 //   { action: "subject", subject_id, decision: "confirm" | "unmatched" | "reject" | "reopen", option_id? }
 //   { action: "details", brand_name?, website_url?, linkedin_url? }   (empty string clears a field)
 //   { action: "stage", stage: "on_radar" | … | null, reason?, ai_confirmed? }   (Founders to watch; null removes)
-// Every action is checked and logged in lib/detection/review.ts. Nothing here publishes.
+//   { action: "listing", headline?, people?, lab?, list: boolean }   (the subscriber card; see lib/detection/founder-watch.ts)
+// Every action is checked and logged (lib/detection/review.ts, founder-watch.ts).
+// Only "listing" with list=true puts anything in front of subscribers, and only
+// once FOUNDERS_TO_WATCH_PUBLIC=on is set.
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await getAdminUser()
   if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -46,6 +50,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (body.action === "stage") {
       const stage = body.stage === null || body.stage === "" ? null : String(body.stage ?? "")
       const result = await setFounderStage(svc, id, stage, admin.id, { reason: str(body.reason), aiConfirmed: body.ai_confirmed === true })
+      return NextResponse.json({ ok: true, ...result })
+    }
+    if (body.action === "listing") {
+      const result = await setListing(svc, id, admin.id, { headline: body.headline, people: body.people, lab: body.lab, list: body.list === true })
       return NextResponse.json({ ok: true, ...result })
     }
     return NextResponse.json({ error: "Unknown action" }, { status: 400 })

@@ -10,6 +10,7 @@ import { FilterSidebarV2, type FilterGroupDef } from "@/components/radar/filter-
 import { DatabaseSearch, DatabaseToolbar } from "@/components/radar/database-toolbar"
 import { StartupCardV2, StartupRowV2, FounderCardV2, FounderRowV2 } from "@/components/radar/cards"
 import type { Profile } from "@/lib/types"
+import { founderWatchAccess } from "@/lib/detection/founder-watch"
 
 // ------------------------------------------------------------------
 // Helpers
@@ -154,6 +155,12 @@ export default async function DatabasePage({
             <Link href="/database?tab=founders" className="r2-tab" aria-current={tab === "founders" ? "page" : undefined}>
               Founders <span className="n">{allFounders.length}</span>
             </Link>
+            {/* Hidden from subscribers until FOUNDERS_TO_WATCH_PUBLIC=on; admins see it as a preview. */}
+            {founderWatchAccess(profile) !== "none" && (
+              <Link href="/database/founders-to-watch" className="r2-tab">
+                Founders to watch{founderWatchAccess(profile) === "preview" ? " (preview)" : ""}
+              </Link>
+            )}
           </nav>
         </div>
       </div>

@@ -39,7 +39,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
   const yearIds = yearProjects === null ? null : yearProjects.length ? yearProjects : ["00000000-0000-0000-0000-000000000000"]
 
   let query = svc.from("detection_candidates")
-    .select("id, kind, title, summary, why_surfaced, ai_relevance, ai_terms, is_backfill, created_at, last_evidence_at, project_id, founder_stage, founder_stage_at, projects(brand_name), candidate_subjects(role, proposed_name, status)")
+    .select("*, projects(brand_name), candidate_subjects(role, proposed_name, status)")
   if (watch === "all") query = query.not("founder_stage", "is", null)
   else if (watch) query = query.eq("founder_stage", watch)
   else query = query.eq("state", state)
@@ -107,6 +107,12 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
         </Link>
       </div>
       {watch && (
+        <p className="mb-2 text-[12px] text-muted-foreground">
+          Open a candidate to set its stage and write its subscriber card.{" "}
+          <Link href="/database/founders-to-watch" className="underline">See the subscriber view</Link>
+        </p>
+      )}
+      {watch && (
         <div className="mb-2 flex flex-wrap gap-3 text-[12px]">
           <Link href={href(state, history, year, "all")} className={watch === "all" ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}>All stages</Link>
           {FOUNDER_STAGES.map((s) => (
@@ -163,6 +169,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
                       <span className="bg-secondary px-1.5 text-[11px] font-medium text-foreground">{editionByProject.get(c.project_id as string)}</span>
                     ) : null}
                     {c.founder_stage ? <span className="bg-primary/10 px-1.5 text-[11px] font-medium text-primary">{FOUNDER_STAGE_LABELS[c.founder_stage as FounderStage]}</span> : null}
+                    {c.listed_at ? <span className="bg-primary px-1.5 text-[11px] font-medium text-primary-foreground">On subscriber list</span> : null}
                     {c.is_backfill ? <span className="bg-secondary px-1.5 text-[11px] text-muted-foreground">History import</span> : <span className="bg-primary/10 px-1.5 text-[11px] text-primary">New find</span>}
                   </div>
                   <p className="mt-1 text-[12px] text-muted-foreground">
