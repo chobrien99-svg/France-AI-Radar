@@ -60,7 +60,8 @@ const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\
 /** Catches the obvious ways personal details could slip into the public text. */
 export function listingProblems(text: string): string | null {
   if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(text)) return "Remove the email address: contact details are never shown"
-  if (/(\+33|\b0)[1-9]([ .-]?\d{2}){4}\b/.test(text)) return "Remove the phone number: contact details are never shown"
+  // Any run of 9+ digits, with or without spaces, dots, dashes or a +country code.
+  if (/(?:\+\s?)?(?:\(?\d\)?[\s.-]?){9,}/.test(text)) return "Remove the phone number: contact details are never shown"
   if (/linkedin\./i.test(text)) return "Remove the LinkedIn link: nothing from LinkedIn is shown to subscribers"
   return null
 }

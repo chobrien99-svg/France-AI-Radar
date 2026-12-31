@@ -71,7 +71,11 @@ test("an editor writes and lists a card; only public stages, required text, no c
   await assert.rejects(setListing(db.client, c.id, editor, { ...card, people: "J. Martin (jm@lab.fr)", list: true }), /email/)
   await assert.rejects(setListing(db.client, c.id, editor, { ...card, people: "J. Martin, 06 12 34 56 78", list: true }), /phone/)
   await assert.rejects(setListing(db.client, c.id, editor, { ...card, lab: "linkedin.com/in/jmartin", list: true }), /LinkedIn/)
+  for (const phone of ["+33 6 12 34 56 78", "+33612345678", "+33 (0)6 12 34 56 78", "06.12.34.56.78", "+44 20 7946 0958"]) {
+    assert.match(listingProblems(`J. Martin ${phone}`) ?? "", /phone/, phone)
+  }
   assert.equal(listingProblems("Inria Saclay, 2025"), null)
+  assert.equal(listingProblems("i-PhD 2025, i-Lab 2026"), null)
 
   // A draft isn't shown.
   await setListing(db.client, c.id, editor, { ...card, list: false })
