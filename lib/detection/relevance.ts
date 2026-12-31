@@ -43,3 +43,14 @@ export function scoreAiRelevance(text: string): { score: number; terms: string[]
   const score = Math.min(1, strong.length * 0.5 + weak.length * 0.15)
   return { score: Math.round(score * 100) / 100, terms: [...strong, ...weak] }
 }
+
+/**
+ * True when the text names AI outright (a clear term or abbreviation), not
+ * only nearby words such as "optimisation" or "simulation". Used by sources
+ * where those nearby words are everyday vocabulary (research grant abstracts).
+ */
+export function hasClearAiTerm(text: string): boolean {
+  const folded = fold(text)
+  return STRONG.some((t) => hasPhrase(folded, t)) ||
+    ABBREVIATIONS.some((a) => new RegExp(`(^|[^A-Za-z0-9])${a}([^A-Za-z0-9]|$)`).test(text))
+}
