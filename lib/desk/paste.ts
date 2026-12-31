@@ -122,9 +122,13 @@ export function validateFinds(raw: unknown, text: string): Find[] {
   return out
 }
 
-/** SIRENs written anywhere in the text (9 digits, or the first 9 of a SIRET), as a safety net. */
+/**
+ * SIRENs written in the text as a safety net: only numbers labelled as such
+ * ("SIREN 912 345 678", "siret: …", "RCS Paris 912 345 678"), so an amount like
+ * "100 000 000 euros" is never taken for a company.
+ */
 export function sirensInText(text: string): string[] {
-  const found = text.match(/(?<!\d)\d{3}[\s.]?\d{3}[\s.]?\d{3}(?:[\s.]?\d{5})?(?!\d)/g) ?? []
+  const found = [...text.matchAll(/\b(?:siren|siret|rcs)\b[^\d\n]{0,25}(\d{3}[\s.]?\d{3}[\s.]?\d{3}(?:[\s.]?\d{5})?)(?!\d)/gi)].map((m) => m[1])
   return [...new Set(found.map(cleanSiren).filter((s): s is string => Boolean(s)))]
 }
 

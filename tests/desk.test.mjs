@@ -99,6 +99,8 @@ test("Claude's finds are checked against the pasted text", () => {
 
 test("SIRENs and SIRETs are read from the text", () => {
   assert.deepEqual(sirensInText(PASTE), ["912345678", "987654321"])
+  assert.deepEqual(sirensInText("Jemba raised 100 000 000 euros for its AI assistant."), [])
+  assert.deepEqual(sirensInText("ACME SAS, RCS Paris 912 345 678"), ["912345678"])
   assert.equal(cleanSiren("987 654 321 00015"), "987654321")
   assert.equal(cleanSiren("12345"), null)
 })
