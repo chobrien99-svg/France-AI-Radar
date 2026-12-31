@@ -51,6 +51,9 @@ export default async function AdminDashboard() {
       <div className="mt-10">
         <h2 className="mb-3 text-[15px] font-semibold text-foreground">Quick links</h2>
         <div className="flex flex-wrap gap-3">
+          <Button asChild>
+            <Link href="/admin/desk">Open the Signal desk →</Link>
+          </Button>
           <Button variant="outline" asChild>
             <Link href="/admin/startups">Manage Startups →</Link>
           </Button>
