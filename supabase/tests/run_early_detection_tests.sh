@@ -33,6 +33,8 @@ brand="$root/supabase/migrations/20261106_project_brand_links.sql"
 brand_rollback="$root/supabase/rollbacks/20261106_project_brand_links.sql"
 awards="$root/supabase/migrations/20261214_ilab_inov_sources.sql"
 awards_rollback="$root/supabase/rollbacks/20261214_ilab_inov_sources.sql"
+more="$root/supabase/migrations/20270102_anr_bodacc_sources.sql"
+more_rollback="$root/supabase/rollbacks/20270102_anr_bodacc_sources.sql"
 "${psql[@]}" -f "$here/early_detection_stub.sql"
 
 echo "== migrations (twice)"
@@ -40,12 +42,14 @@ echo "== migrations (twice)"
 "${psql[@]}" -f "$history"
 "${psql[@]}" -f "$brand"
 "${psql[@]}" -f "$awards"
+"${psql[@]}" -f "$more"
 "${psql[@]}" -f "$migration"
 "${psql[@]}" -f "$history"
 "${psql[@]}" -f "$brand"
 "${psql[@]}" -f "$awards"
-test "$("${psql[@]}" -c "SELECT string_agg(slug || ':' || enabled || ':' || history_complete, ',' ORDER BY slug) FROM detection_sources" | tr -d ' ')" = "esr-ilab:false:false,esr-inov:false:false,esr-iphd:false:false"
-echo "  i-Lab and i-Nov registered once each, switched off, in history mode"
+"${psql[@]}" -f "$more"
+test "$("${psql[@]}" -c "SELECT string_agg(slug || ':' || enabled || ':' || history_complete, ',' ORDER BY slug) FROM detection_sources" | tr -d ' ')" = "anr-projects:false:false,bodacc-ai-creations:false:false,esr-ilab:false:false,esr-inov:false:false,esr-iphd:false:false"
+echo "  i-Lab, i-Nov, ANR and BODACC creations registered once each, switched off, in history mode"
 test "$("${psql[@]}" -c "SELECT history_complete FROM detection_sources WHERE slug = 'esr-iphd'" | tr -d ' ')" = f
 echo "  history state columns added; i-PhD source starts in history mode"
 "${psql[@]}" -c "INSERT INTO projects (name, slug, brand_name, website_url, linkedin_url) VALUES ('T', 'brand-test', 'Izena', 'https://izena.fr/', 'https://www.linkedin.com/company/izena/')" >/dev/null
@@ -59,6 +63,8 @@ echo "== assertions"
 PGOPTIONS="-c client_min_messages=notice" "${psql[@]}" -f "$here/early_detection_test.sql" 2>&1 | sed -n "s/^psql:[^ ]* NOTICE:  /  /p; /ERROR/p"; test "${PIPESTATUS[0]}" = 0
 
 echo "== rollback, then re-apply"
+"${psql[@]}" -f "$more_rollback"
+test "$("${psql[@]}" -c "SELECT count(*) FROM detection_sources WHERE slug IN ('anr-projects', 'bodacc-ai-creations')" | tr -d ' ')" = 0
 "${psql[@]}" -f "$awards_rollback"
 test "$("${psql[@]}" -c "SELECT count(*) FROM detection_sources WHERE slug IN ('esr-ilab', 'esr-inov')" | tr -d ' ')" = 0
 test "$("${psql[@]}" -c "SELECT count(*) FROM detection_sources WHERE slug = 'esr-iphd'" | tr -d ' ')" = 1

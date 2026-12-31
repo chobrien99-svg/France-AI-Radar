@@ -32,6 +32,15 @@ Three yearly award lists from the Ministry of Higher Education and Research, all
 
 i-Lab's file includes laureates' gender and e-mail addresses: neither is stored. i-Nov's published SIREN is wrong for some rows, so a SIREN match there is only a suggestion. Older editions are skipped: they are already in the Navigator and are not early signals any more.
 
+### Other sources (January 2027)
+
+| Source | What it finds | Candidates | Checked |
+|---|---|---|---|
+| **ANR research grants** (`anr-projects`) | Small French companies (PME) named as partners in an ANR research project whose title or abstract names AI outright: public money, a lab collaboration and a named scientific lead, often before any press | Companies, with their share of the grant as an award, the scientific lead and the lab partners | Weekly; projects decided this year and last year |
+| **New AI companies** (`bodacc-ai-creations`) | BODACC creation notices whose declared activity mentions AI: the first public trace of a new company, days after registration | Companies (sole traders are skipped: the notice names a private person). Consultancies and trainers are flagged "reads like consulting or training" | Every night; the first read goes back 45 days |
+
+Both are Licence Ouverte 2.0. Tested on the live data on 31 December 2026: ANR gave 50 French AI companies for 2025-2026 (Raidium, Pleias, Teklia, Arlequin AI, Compliance Robotics...); BODACC gave about 430 AI companies over 45 days, about ten a day, many of them consultancies.
+
 ### i-PhD laureates
 
 | | |
@@ -53,7 +62,7 @@ i-Lab's file includes laureates' gender and e-mail addresses: neither is stored.
 
 ## Data and access
 
-- **Migrations:** `supabase/migrations/20261104_early_detection_foundation.sql`, `20261105_early_detection_history_state.sql`, `20261106_project_brand_links.sql` `20261214_ilab_inov_sources.sql` (registers i-Lab and i-Nov, switched off) and `20261215_founder_watch_stage.sql` (founder stage on candidates), each with a rollback in `supabase/rollbacks/`. Tests: `npm run test:db`.
+- **Migrations:** `supabase/migrations/20261104_early_detection_foundation.sql`, `20261105_early_detection_history_state.sql`, `20261106_project_brand_links.sql` `20261214_ilab_inov_sources.sql` (registers i-Lab and i-Nov, switched off) `20261215_founder_watch_stage.sql` (founder stage on candidates) and `20270102_anr_bodacc_sources.sql` (registers ANR and BODACC creations, switched off), each with a rollback in `supabase/rollbacks/`. Tests: `npm run test:db`.
 - **Access:** all 12 tables are staff-only. Row-level security is on with no policies, and the public and logged-in roles have no access, so only the server (admin pages and the daily read) can use them.
 - **Awards** are stored separately from funding rounds. A prize or grant is never an equity round.
 - **Navigator:** the connectors only *read* Navigator tables (`programs`, `program_editions`, `organizations`, `legal_entities`) to suggest matches. Everything they write goes to the staff-only tables above.
