@@ -21,7 +21,10 @@ type DraftResponse =
   | { ok: false; error: string; notes: string[] }
 
 const BUCKET = "draft-documents"
-const MAX_MB = 30
+// Claude reads at most about 22 MB of PDFs per draft (its request limit,
+// once encoded), so files and their total are capped before uploading.
+const MAX_MB = 20
+const MAX_TOTAL_MB = 22
 
 /**
  * "Draft from documents": the site reads the INPI register record and filed
@@ -55,7 +58,17 @@ export function StartupDrafter({ prefill, onDrafted }: { prefill?: DraftPrefill;
     const picked = [...list].filter((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name))
     const tooBig = picked.filter((f) => f.size > MAX_MB * 1024 * 1024)
     if (tooBig.length) setStatus(`Skipped (over ${MAX_MB} MB): ${tooBig.map((f) => f.name).join(", ")}`)
-    setFiles((prev) => [...prev, ...picked.filter((f) => f.size <= MAX_MB * 1024 * 1024)].slice(0, 8))
+    setFiles((prev) => {
+      const next = [...prev]
+      const over: string[] = []
+      for (const f of picked.filter((f) => f.size <= MAX_MB * 1024 * 1024)) {
+        const total = next.reduce((n, x) => n + x.size, 0) + f.size
+        if (total > MAX_TOTAL_MB * 1024 * 1024 || next.length >= 8) over.push(f.name)
+        else next.push(f)
+      }
+      if (over.length) setStatus(`Not added (PDFs together can be at most ${MAX_TOTAL_MB} MB, 8 files): ${over.join(", ")}. Compress them or give a link instead.`)
+      return next
+    })
   }
 
   async function upload(file: File): Promise<string> {
@@ -76,8 +89,8 @@ export function StartupDrafter({ prefill, onDrafted }: { prefill?: DraftPrefill;
     setResult(null)
     setStartedAt(Date.now())
     setNow(Date.now())
+    const uploads: string[] = []
     try {
-      const uploads: string[] = []
       for (const [i, f] of files.entries()) {
         setStatus(`Uploading ${i + 1} of ${files.length}: ${f.name}`)
         uploads.push(await upload(f))
@@ -99,6 +112,14 @@ export function StartupDrafter({ prefill, onDrafted }: { prefill?: DraftPrefill;
         }
       }
     } catch (err) {
+      // Don't leave uploaded decks behind when the draft never ran
+      if (uploads.length) {
+        await fetch("/api/admin/startups/draft/upload", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paths: uploads }),
+        }).catch(() => undefined)
+      }
       setResult({ ok: false, error: `Upload failed: ${err instanceof Error ? err.message : "unknown error"}`, notes: [] })
     }
     setStatus(null)

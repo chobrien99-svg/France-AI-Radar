@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto"
 import { NextRequest, NextResponse } from "next/server"
 import { getAdminUser } from "@/lib/admin"
 import { createServiceClient } from "@/lib/supabase/server"
-import { DRAFT_BUCKET, DRAFT_MAX_BYTES, ensureDraftBucket } from "@/lib/drafting/run"
+import { cleanUploads } from "@/lib/drafting/prompt"
+import { DRAFT_BUCKET, DRAFT_MAX_BYTES, ensureDraftBucket, sweepOldUploads } from "@/lib/drafting/run"
 
 export const runtime = "nodejs"
 
@@ -11,6 +12,7 @@ export const runtime = "nodejs"
 // the site's request size limit); the drafting step reads the file once,
 // then deletes it.
 //   POST { name, size } → { path, token }
+//   DELETE { paths }     → removes uploads of a draft that did not run
 export async function POST(request: NextRequest) {
   const admin = await getAdminUser()
   if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
@@ -25,7 +27,20 @@ export async function POST(request: NextRequest) {
   const svc = await createServiceClient()
   const bucketError = await ensureDraftBucket(svc)
   if (bucketError) return NextResponse.json({ error: `Storage: ${bucketError}` }, { status: 500 })
+  await sweepOldUploads(svc).catch(() => undefined)
   const { data, error } = await svc.storage.from(DRAFT_BUCKET).createSignedUploadUrl(path)
   if (error || !data) return NextResponse.json({ error: `Storage: ${error?.message ?? "no upload link"}` }, { status: 500 })
   return NextResponse.json({ path, token: data.token })
+}
+
+export async function DELETE(request: NextRequest) {
+  const admin = await getAdminUser()
+  if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  const body = (await request.json().catch(() => ({}))) as { paths?: unknown }
+  const paths = cleanUploads(body.paths)
+  if (paths.length) {
+    const svc = await createServiceClient()
+    await svc.storage.from(DRAFT_BUCKET).remove(paths)
+  }
+  return NextResponse.json({ removed: paths.length })
 }

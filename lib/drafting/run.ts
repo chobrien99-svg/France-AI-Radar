@@ -15,7 +15,8 @@ type Svc = Awaited<ReturnType<typeof createServiceClient>>
 
 /** Private bucket for PDFs uploaded for a draft; each file is deleted after drafting. */
 export const DRAFT_BUCKET = "draft-documents"
-export const DRAFT_MAX_BYTES = 30 * 1024 * 1024
+/** Per file; also the most the documents together can weigh (see MAX_PDF_TOTAL). */
+export const DRAFT_MAX_BYTES = 20 * 1024 * 1024
 
 // Drafting is the Radar's highest-stakes writing step, so the most capable
 // Opus is the default. DRAFT_MODEL switches it without a deploy.
@@ -36,6 +37,23 @@ export async function ensureDraftBucket(svc: Svc): Promise<string | null> {
     allowedMimeTypes: ["application/pdf"],
   })
   return error && !/already exists/i.test(error.message) ? error.message : null
+}
+
+/**
+ * Removes uploads left behind by drafts that never ran (a later upload failed,
+ * the tab was closed). Best effort; files older than a day are removed.
+ */
+export async function sweepOldUploads(svc: Svc): Promise<void> {
+  const cutoff = Date.now() - 24 * 3600_000
+  const { data: folders } = await svc.storage.from(DRAFT_BUCKET).list("drafts", { limit: 100 })
+  const stale: string[] = []
+  for (const f of folders ?? []) {
+    const { data: files } = await svc.storage.from(DRAFT_BUCKET).list(`drafts/${f.name}`, { limit: 20 })
+    for (const file of files ?? []) {
+      if (file.created_at && Date.parse(file.created_at) < cutoff) stale.push(`drafts/${f.name}/${file.name}`)
+    }
+  }
+  if (stale.length) await svc.storage.from(DRAFT_BUCKET).remove(stale)
 }
 
 let template: string | null = null
