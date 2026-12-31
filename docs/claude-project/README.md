@@ -5,7 +5,9 @@
 - `template-source.md`: the instructions and output format (Parts 1–3). Edit this one.
 - `sectors.json`: sector names as in the `sectors` table.
 
-**Workflow**
+**Drafting inside the site (no Claude Project needed).** Admin › Startups › Import now starts with *Draft from documents*: give a SIREN (the site reads the INPI register record and up to three public filed documents, statutes first), links, PDFs and/or pasted notes, then click *Write draft with Claude*. The site sends everything with `France_AI_Radar_Startup_Template.md` as the instructions (`lib/drafting/`), puts the reply in the import box and checks it automatically. The steps below are unchanged from there. Needs `ANTHROPIC_API_KEY` in Vercel; `DRAFT_MODEL` changes the model (default `claude-opus-5-6`). Uploaded PDFs go to the private `draft-documents` storage bucket and are deleted once drafted. Links from the signal desk can pre-fill the form: `/admin/startups/import?siren=…&name=…&url=…&candidate=<detection_candidates.id>`.
+
+**Workflow (Claude Project, still works)**
 1. In the Claude Project, upload a startup's documents and ask for a draft.
 2. Claude returns a readable draft (sections A–R) and ends with a JSON import block (section S).
 3. In the site, open **Admin › Startups › Import from Claude draft**, paste the reply (whole or just the block), click **Check draft**, review the problems and the preview, then click **Create draft startup**.

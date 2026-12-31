@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Separator } from "@/components/ui/separator"
 import { CLAIMS, EVIDENCE_STATUSES, FACETS, MATURITIES, POSITIONINGS, PRODUCT_ROLES, RELATIONSHIP_KINDS, labelFor } from "@/lib/taxonomy"
+import { StartupDrafter, type DraftPrefill } from "@/components/admin/startup-drafter"
 import { FUNDING_STAGES, FUNDRAISING_STATUSES, PROGRAM_TYPES, SIGNAL_TYPES, type Issue, type NormalizedDraft } from "@/lib/startup-import"
 
 type CheckResponse = {
@@ -31,7 +32,7 @@ type Updated = { id: string; slug: string; filled: string[]; added: string[] }
 const STRENGTH_LABEL: Record<number, string> = { 5: "Strong", 3: "Moderate", 2: "Neutral", 1: "Weak" }
 const eur = (n: number | null) => (n === null ? null : `€${n.toLocaleString("en-GB")}`)
 
-export function StartupImport() {
+export function StartupImport({ prefill }: { prefill?: DraftPrefill }) {
   const [text, setText] = useState("")
   const [checked, setChecked] = useState<CheckResponse | null>(null)
   const [checkedText, setCheckedText] = useState("")
@@ -42,14 +43,15 @@ export function StartupImport() {
   /** Founder index → existing person chosen instead of a new profile */
   const [founderLinks, setFounderLinks] = useState<Record<number, string>>({})
 
-  async function send(mode: "check" | "create" | "update", targetId?: string) {
+  async function send(mode: "check" | "create" | "update", targetId?: string, textOverride?: string) {
+    const text_ = textOverride ?? text
     setBusy(mode)
     setRequestError(null)
     try {
       const res = await fetch("/api/admin/startups/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, mode, targetId, founderLinks: mode === "check" ? undefined : founderLinks }),
+        body: JSON.stringify({ text: text_, mode, targetId, founderLinks: mode === "check" ? undefined : founderLinks }),
       })
       const data = (await res.json().catch(() => null)) as CheckResponse | null
       if (!data) {
@@ -60,7 +62,7 @@ export function StartupImport() {
         setUpdated(data.updated)
       } else {
         setChecked(data)
-        setCheckedText(text)
+        setCheckedText(text_)
         if (mode === "check") setFounderLinks({})
       }
     } catch {
@@ -108,6 +110,15 @@ export function StartupImport() {
 
   return (
     <div className="space-y-5">
+      <StartupDrafter
+        prefill={prefill}
+        onDrafted={(draftText) => {
+          setText(draftText)
+          setChecked(null)
+          void send("check", undefined, draftText)
+        }}
+      />
+      <Separator />
       <div>
         <label className="mb-1.5 block text-[12px] font-semibold text-muted-foreground">Claude draft</label>
         <Textarea

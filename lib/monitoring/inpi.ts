@@ -93,3 +93,54 @@ export async function getInpiCompany(siren: string): Promise<unknown> {
 export async function getInpiAttachments(siren: string): Promise<unknown> {
   return call(`/companies/${encodeURIComponent(siren)}/attachments`)
 }
+
+/** Largest filed document read for drafting (bytes). */
+const MAX_DOCUMENT_BYTES = 16 * 1024 * 1024
+
+/**
+ * One filed document (acte) as PDF bytes, for profile drafting. Only documents
+ * the register marks as public and not deleted are read. INPI answers either
+ * with the PDF itself or with JSON holding it as a data URL.
+ */
+export async function downloadInpiActe(siren: string, id: string): Promise<Buffer> {
+  const meta = (await call(`/actes/${encodeURIComponent(id)}`)) as Record<string, unknown> | null
+  if (meta?.confidentiality !== "Public" || meta?.deleted !== false || String(meta?.siren ?? "") !== siren) {
+    throw new Error("INPI: document is not public or belongs to another company")
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const token = await signIn()
+    const res = await fetch(`${API}/actes/${encodeURIComponent(id)}/download`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/pdf, application/octet-stream, application/json" },
+      signal: AbortSignal.timeout(30_000),
+      cache: "no-store",
+    })
+    if (res.status === 401 && attempt === 0) {
+      session = null
+      continue
+    }
+    if (res.status === 401 || res.status === 403) throw new InpiAccountError(`INPI: access refused (${res.status})`)
+    if (res.status === 429) throw new InpiAccountError("INPI: daily usage limit reached (429)")
+    if (!res.ok) throw new Error(`INPI: document download failed (HTTP ${res.status})`)
+    if (Number(res.headers.get("content-length")) > MAX_DOCUMENT_BYTES) throw new Error("INPI: document is too large")
+    const bytes = Buffer.from(await res.arrayBuffer())
+    if (bytes.length > MAX_DOCUMENT_BYTES) throw new Error("INPI: document is too large")
+    return pdfBytes(bytes)
+  }
+  throw new InpiAccountError("INPI: sign-in failed twice")
+}
+
+/** The PDF inside a download reply: raw bytes, or a data URL in a JSON or text body. */
+export function pdfBytes(bytes: Buffer): Buffer {
+  if (bytes.subarray(0, 5).toString() === "%PDF-") return bytes
+  let text = bytes.toString("utf8").trim()
+  try {
+    const j = JSON.parse(text) as unknown
+    text = typeof j === "string" ? j : typeof (j as { binaryFile?: unknown })?.binaryFile === "string" ? (j as { binaryFile: string }).binaryFile : ""
+  } catch {
+    // not JSON: maybe a bare data URL
+  }
+  const m = /^data:application\/pdf;base64,([\s\S]+)$/i.exec(text)
+  const decoded = m ? Buffer.from(m[1], "base64") : null
+  if (!decoded || decoded.subarray(0, 5).toString() !== "%PDF-") throw new Error("INPI: download was not a PDF")
+  return decoded
+}

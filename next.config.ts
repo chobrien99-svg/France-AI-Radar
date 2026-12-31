@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 import { embedFrameAncestors } from "./lib/embed/hosts";
 
 const nextConfig: NextConfig = {
+  // Profile drafting sends the Claude startup template as its instructions.
+  outputFileTracingIncludes: {
+    "/api/admin/startups/draft": ["./docs/claude-project/France_AI_Radar_Startup_Template.md"],
+  },
   async redirects() {
     // The product page moved from /how-it-works (anchors such as #readiness are kept by the browser).
     return [{ source: "/how-it-works", destination: "/product", permanent: true }];
