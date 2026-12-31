@@ -13,6 +13,7 @@ export default async function AdminDashboard() {
     { count: draftStartups },
     { count: signalsToReview },
     { count: leadsToVet },
+    { count: foundersToWatch },
   ] = await Promise.all([
     supabase.from("product_organizations").select("*", { count: "exact", head: true })
       .eq("product_id", (await supabase.from("product_catalog").select("id").eq("slug", "ai-radar").single()).data?.id ?? ""),
@@ -22,6 +23,7 @@ export default async function AdminDashboard() {
       .eq("product_organizations.product_catalog.slug", "ai-radar").eq("status", "draft"),
     supabase.from("signal_candidates").select("id", { count: "exact", head: true }).eq("status", "pending"),
     supabase.from("company_leads").select("siren", { count: "exact", head: true }).eq("status", "new"),
+    supabase.from("detection_candidates").select("id", { count: "exact", head: true }).not("founder_stage", "is", null),
   ])
 
   return (
@@ -36,7 +38,7 @@ export default async function AdminDashboard() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-5 gap-4">
+      <div className="grid grid-cols-6 gap-4">
         <StatCard label="AI Radar startups" value={totalStartups ?? 0} />
         <StatCard label="Published" value={activeStartups ?? 0} />
         <StatCard label="Drafts" value={draftStartups ?? 0} />
@@ -45,6 +47,9 @@ export default async function AdminDashboard() {
         </Link>
         <Link href="/admin/leads" className="block transition-opacity hover:opacity-80">
           <StatCard label="Companies to vet" value={leadsToVet ?? 0} />
+        </Link>
+        <Link href="/admin/candidates?watch=all" className="block transition-opacity hover:opacity-80">
+          <StatCard label="Founders to watch" value={foundersToWatch ?? 0} />
         </Link>
       </div>
 
@@ -59,6 +64,9 @@ export default async function AdminDashboard() {
           </Button>
           <Button variant="outline" asChild>
             <Link href="/database" target="_blank">View Live Database →</Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href="/database/founders-to-watch" target="_blank">Founders to watch: subscriber view →</Link>
           </Button>
         </div>
       </div>

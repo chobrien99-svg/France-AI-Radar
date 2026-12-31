@@ -2,8 +2,10 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { requireAdmin } from "@/lib/admin"
 import { createServiceClient } from "@/lib/supabase/server"
-import { FOUNDER_STAGE_LABELS, STATE_LABELS, TRANSITIONS, type FounderStage, type State } from "@/lib/detection/review"
-import { CandidateActions, FounderStageForm, ProjectDetailsForm, SubjectDecisions, type Subject } from "@/components/admin/candidate-review"
+import { FOUNDER_STAGE_LABELS, STATE_LABELS, TRANSITIONS, isPublicStage, type FounderStage, type State } from "@/lib/detection/review"
+import { founderWatchIsPublic, loadFounderWatchCards } from "@/lib/detection/founder-watch"
+import { CandidateActions, FounderStageForm, ListingForm, ProjectDetailsForm, SubjectDecisions, type Subject } from "@/components/admin/candidate-review"
+import { FounderWatchCard } from "@/components/founder-watch/card"
 
 type Row = Record<string, unknown>
 
@@ -43,6 +45,11 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
   const actorName = new Map(((actors ?? []) as Row[]).map((a) => [a.id as string, (a.full_name as string) || (a.email as string)]))
   const state = cand.state as State
   const proj = project as Row | null
+  // The subscriber card preview (only once the listing columns exist and a card has been written).
+  const hasListing = "listed_at" in cand
+  const preview = hasListing && isPublicStage(cand.founder_stage) && cand.listing_headline && cand.listing_people
+    ? (await loadFounderWatchCards(svc, { previewId: id })).cards[0] ?? null
+    : null
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -72,6 +79,32 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
       <Section title="Founders to watch">
         <FounderStageForm candidateId={id} stage={(cand.founder_stage as FounderStage | null) ?? null} canWatch={!["rejected", "merged"].includes(state)} />
       </Section>
+
+      {cand.founder_stage ? (
+        <Section title="Subscriber card">
+          {hasListing ? (
+            <>
+              <ListingForm
+                candidateId={id}
+                stageIsPublic={isPublicStage(cand.founder_stage)}
+                listed={!!cand.listed_at}
+                headline={(cand.listing_headline as string | null) ?? null}
+                people={(cand.listing_people as string | null) ?? null}
+                lab={(cand.listing_lab as string | null) ?? null}
+                isPublic={founderWatchIsPublic()}
+              />
+              {preview ? (
+                <div className="mt-3">
+                  <p className="mb-1 text-[11px] uppercase tracking-wide text-muted-foreground">Preview: exactly what subscribers would see</p>
+                  <FounderWatchCard card={preview} preview />
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <p className="text-[12px] text-muted-foreground">Not set up yet: apply <code>supabase/migrations/20261231_founders_to_watch_listing.sql</code>.</p>
+          )}
+        </Section>
+      ) : null}
 
       {proj && (
         <Section title="Project">
@@ -149,6 +182,10 @@ function describe(e: Row) {
     case "merge_received": return "another candidate merged in"
     case "note": return "note"
     case "details_updated": return "brand, website or LinkedIn updated"
+    case "listing_changed": {
+      const change = ((e.details ?? {}) as Row).change
+      return change === "listed" ? "shown to subscribers on Founders to watch" : change === "withdrawn" ? "taken off the subscriber list" : "subscriber card text edited"
+    }
     case "stage_changed": {
       const d = (e.details ?? {}) as Row
       const label = (v: unknown) => (v ? FOUNDER_STAGE_LABELS[v as FounderStage] ?? String(v) : "not watched")
